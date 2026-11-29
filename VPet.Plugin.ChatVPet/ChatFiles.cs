@@ -40,14 +40,17 @@ internal sealed class ChatFiles(string plugin)
             Directory.CreateDirectory(folder);
     }
 
-    public bool ReadAnywhere => Registry.GetValue(SettingsKey, plugin + ".ReadAnywhere", null) is 1;
+    public bool ReadAnywhere
+    {
+        get => Registry.GetValue(SettingsKey, plugin + ".ReadAnywhere", null) is 1;
+        set => Registry.SetValue(SettingsKey, plugin + ".ReadAnywhere", value ? 1 : 0, RegistryValueKind.DWord);
+    }
 
-    public void SaveFolders(IEnumerable<string> paths, bool readAnywhere)
+    public void SaveFolders(IEnumerable<string> paths)
     {
         var folders = paths.Select(NormalPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (string folder in folders) Directory.CreateDirectory(folder);
         Registry.SetValue(SettingsKey, plugin, folders, RegistryValueKind.MultiString);
-        Registry.SetValue(SettingsKey, plugin + ".ReadAnywhere", readAnywhere ? 1 : 0, RegistryValueKind.DWord);
     }
 
     private static string NormalPath(string path)

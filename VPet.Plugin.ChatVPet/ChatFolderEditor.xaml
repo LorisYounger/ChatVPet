@@ -96,6 +96,6 @@
             <Button x:Name="RemoveButton" Content="{ll:Str 移除}" Click="RemoveFolder" />
         </WrapPanel>
         <CheckBox x:Name="ReadAnywhere" Style="{DynamicResource ThemedCheckBoxStyle}"
-                  Content="{ll:Str 允许读取任意位置的文本文件}" Margin="0,4,0,4" />
+                  Content="{ll:Str 允许读取任意位置的文本文件}" Margin="0,4,0,4" Click="ReadAnywhere_Click" />
     </StackPanel>
 </UserControl>
