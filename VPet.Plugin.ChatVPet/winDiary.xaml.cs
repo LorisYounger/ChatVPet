@@ -1,6 +1,5 @@
 using ChatVPet.ChatProcess;
 using LinePutScript.Localization.WPF;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,8 +27,6 @@ namespace VPet.Plugin.ChatVPet
             public DiaryViewModel(DiaryEntry entry) => Entry = entry;
         }
 
-        private ObservableCollection<DiaryViewModel> DiaryItems = new ObservableCollection<DiaryViewModel>();
-
         public winDiary(CVPPlugin plugin)
         {
             InitializeComponent();
@@ -43,13 +40,13 @@ namespace VPet.Plugin.ChatVPet
             var entries = (await System.Threading.Tasks.Task.Run(process.ReadMemories)).Diary;
             string summary = await System.Threading.Tasks.Task.Run(process.ReadSummary);
             tbSummary.Text = summary.Length > 0 ? summary : "尚未生成前情提要。达到整理阈值后自动生成。";
-            DiaryItems = new ObservableCollection<DiaryViewModel>(
-                entries
-                    .OrderByDescending(e => e.RecordedAt)
-                    .Select(e => new DiaryViewModel(e)));
+            var items = entries
+                .OrderByDescending(e => e.RecordedAt)
+                .Select(e => new DiaryViewModel(e))
+                .ToArray();
 
-            lbDiary.ItemsSource = DiaryItems;
-            tbCount.Text = "共 {0} 条日记".Translate(DiaryItems.Count);
+            lbDiary.ItemsSource = items;
+            tbCount.Text = "共 {0} 条日记".Translate(items.Length);
         }
 
         private async void MenuItem_Delete(object sender, RoutedEventArgs e)

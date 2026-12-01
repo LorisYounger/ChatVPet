@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
@@ -23,12 +22,15 @@ public partial class CVPPlugin : MainPlugin
     public Task Ready { get; private set; } = Task.CompletedTask;
     private GameHost? gameHost;
     private readonly object saveGate = new();
-    private readonly string legacyDirectory;
     private readonly string settingsPath;
+    internal byte[]? CurrentTurnImage;
+    public string CurrentLanguage =>
+        !string.IsNullOrWhiteSpace(MW.Set.Language) && !string.Equals(MW.Set.Language, "null", StringComparison.OrdinalIgnoreCase)
+            ? MW.Set.Language
+            : LocalizeCore.CurrentCulture;
     public CVPPlugin(IMainWindow mainwin) : this(mainwin, ExtensionValue.BaseDirectory) { }
     public CVPPlugin(IMainWindow mainwin, string storageDirectory) : base(mainwin)
     {
-        legacyDirectory = Path.Combine(storageDirectory, "ChatVPet");
         settingsPath = Path.Combine(storageDirectory, "ChatVPetProcess.Settings.json");
     }
     public override string PluginName => "ChatVPetProcess";
@@ -67,12 +69,6 @@ public partial class CVPPlugin : MainPlugin
             var host = new GameHost(MW, process, "chatvpet_process");
             var line = host.Save.Data["chatvpet_process"];
             string? history = line[(gstr)"history"];
-            if (string.IsNullOrEmpty(history) && line[(gstr)"id"] is { Length: > 0 } legacyId)
-            {
-                var key = Encoding.UTF8.GetBytes($"{Environment.UserName}\0{MW.SteamID}\0{MW.PrefixSave}\0{legacyId}");
-                var path = Path.Combine(legacyDirectory, Convert.ToHexString(SHA256.HashData(key)) + ".turns.json");
-                if (File.Exists(path)) history = File.ReadAllText(path);
-            }
             if (!string.IsNullOrEmpty(history))
             {
                 var data = JObject.Parse(history);
@@ -87,7 +83,6 @@ public partial class CVPPlugin : MainPlugin
                 dialogues = process.Dialogues, diaries = process.DiaryEntries, summaries = process.Summaries
             });
             process.RecoverInterruptedTurns();
-            if (!string.IsNullOrEmpty(history)) line.Remove("id");
             string committed = line[(gstr)"last_receipt"] ?? "";
             if (committed.Length > 0) process.ReceiveReceipt(JsonConvert.DeserializeObject<HostReceipt>(committed)!);
             process.AllowTool = host.IsToolAllowed;
@@ -95,11 +90,24 @@ public partial class CVPPlugin : MainPlugin
                 : new HostReceipt { Status = "skipped", Facts = "已切换存档。" };
             process.QuitFunction = _ => FinishQuit(host);
             ReloadKnowledge();
+            process.SetLanguage(CurrentLanguage);
             host.RegisterTools();
+            SyncPlugins(process);
             ConfigureModels();
             gameHost = host;
         }
     }
+
+    internal void SyncPlugins(VPetChatProcess process)
+    {
+        process.RegisterPluginManifests(
+            ChatPluginHost.BuildManifests(MW, CurrentLanguage),
+            (pluginId, toolCode, turn, args) => ChatPluginHost.TryExecute(MW, pluginId, toolCode, turn, args, CurrentTurnImage, out var receipt)
+                ? receipt
+                : new HostReceipt { Status = "skipped", Facts = "插件未就绪。" });
+    }
+
+    public override void GameLoaded() => TalkAPI?.RefreshPlugins();
 
     internal bool IsCurrentProcess(VPetChatProcess process) => process == VPetChatProcess && gameHost?.IsCurrentSave == true;
 
@@ -138,18 +146,13 @@ public partial class CVPPlugin : MainPlugin
         // Numeric game state is exposed only by read_state/list_items, never as cached knowledge.
     }
 
-    public string SampleState()
-    {
-        var now = DateTime.Now;
-        string state = $"{now:yyyy-MM-dd} 周{"日一二三四五六"[(int)now.DayOfWeek]} {now:HH:mm}";
-        if (MW.Set.EnableFunction)
-        {
-            string mode = MW.Core.Save!.Mode.ToString() switch { "Happy" => "开心", "PoorCondition" => "不开心", "Ill" => "生病", _ => "普通" };
-            state += $", 状态:{mode}";
-            if (double.IsFinite(MW.Core.Save!.Likability)) state += ", 好感:" + ChatProtocol.AffinityTier(MW.Core.Save!.Likability);
-        }
-        return state;
-    }
+    internal string RenderSystemPrompt(bool? useChatVPetPrompt = null) =>
+        ChatProtocol.RenderSystem(MW.Core.Save!.Name, MW.Core.Save!.HostName,
+            useChatVPetPrompt ?? OpenAIConfig?.UseChatVPetPrompt == true, CurrentLanguage);
+
+    public string SampleState() =>
+        ChatProtocol.FormatState(DateTime.Now, MW.Set.EnableFunction, MW.Core.Save!.Mode.ToString(),
+            MW.Core.Save!.Likability, CurrentLanguage, MW.Core.Save!.HostName);
 
     public override void Save()
     {

@@ -12,9 +12,9 @@ public class ContextRetrieval(VPetChatProcess process)
     public string RerankIdentity { get; set; } = "";
     public string QueryInstruction { get; set; } = "Given a conversation, retrieve relevant knowledge, memories and game tools.";
     public int CandidateCount { get; set; } = 24;
-    public int VectorCapacity { get; set; } = 4096;
-    public int QueryCapacity { get; set; } = 128;
-    public int ScoreCapacity { get; set; } = 2048;
+    private const int VectorCapacity = 4096;
+    private const int QueryCapacity = 128;
+    private const int ScoreCapacity = 2048;
     public TimeSpan CacheLifetime { get; set; } = TimeSpan.FromMinutes(10);
     public float MinimumRerankScore { get; set; } = 0.015f;
     public bool UseCache { get; set; } = true;
@@ -24,48 +24,36 @@ public class ContextRetrieval(VPetChatProcess process)
     public long RerankCandidates { get; private set; }
     public long CacheHits { get; private set; }
     public long CacheMisses { get; private set; }
-    public double LastMilliseconds { get; private set; }
-    private readonly Queue<double> timings = new();
-    private readonly Queue<double> coldTimings = new();
-    private readonly Queue<double> hotTimings = new();
-    public double P95Milliseconds => timings.Count == 0 ? 0 : timings.Order().ElementAt((int)Math.Ceiling(timings.Count * 0.95) - 1);
-    public double ColdP95Milliseconds => coldTimings.Count == 0 ? 0 : coldTimings.Order().ElementAt((int)Math.Ceiling(coldTimings.Count * 0.95) - 1);
-    public double HotP95Milliseconds => hotTimings.Count == 0 ? 0 : hotTimings.Order().ElementAt((int)Math.Ceiling(hotTimings.Count * 0.95) - 1);
     private readonly Dictionary<string, float[]> vectors = [];
     private readonly Dictionary<string, (DateTime Time, float[] Vector)> queries = [];
     private readonly Dictionary<string, (DateTime Time, float Score)> scores = [];
     // Settings searches and conversation retrieval may overlap; serialize cache fills, including identical requests.
     private readonly object gate = new();
     private string scope = "";
+    private int clearGeneration;
 
-    public void Clear()
-    {
-        lock (gate)
-        {
-            vectors.Clear(); queries.Clear(); scores.Clear();
-        }
-    }
+    public void Clear() => Interlocked.Increment(ref clearGeneration);
 
-    public List<(T Item, float Score)> Score<T>(string query, IEnumerable<T> source) where T : class, Iw2vSource, IInCheck
+    public List<(T Item, float Score)> Score<T>(string query, IEnumerable<T> source) where T : class, Iw2vSource
     {
         lock (gate)
             return Recall(query, source, out _, out _).Select(x => (x.Item, x.Score)).ToList();
     }
 
-    public List<T> Select<T>(string query, IEnumerable<T> source, int limit) where T : class, Iw2vSource, IInCheck
+    public List<T> Select<T>(string query, IEnumerable<T> source, int limit) where T : class, Iw2vSource
         => SelectCore(query, source, limit, applyMinRerankScore: true);
 
     /// <summary>
     /// 使用 Embedding + Rerank 选出最相关的 Top-K 候选（不做最低分硬截断，适用于浏览商品/活动目录等场景）。
     /// </summary>
-    public List<T> SelectTop<T>(string query, IEnumerable<T> source, int limit) where T : class, Iw2vSource, IInCheck
+    public List<T> SelectTop<T>(string query, IEnumerable<T> source, int limit) where T : class, Iw2vSource
         => SelectCore(query, source, limit, applyMinRerankScore: false);
 
-    private List<T> SelectCore<T>(string query, IEnumerable<T> source, int limit, bool applyMinRerankScore) where T : class, Iw2vSource, IInCheck
+    private List<T> SelectCore<T>(string query, IEnumerable<T> source, int limit, bool applyMinRerankScore) where T : class, Iw2vSource
     {
         lock (gate)
         {
-            var timer = Stopwatch.StartNew();
+            var timer = Trace == null ? null : Stopwatch.StartNew();
             long requestsBefore = EmbeddingRequests + RerankRequests;
             long hitsBefore = CacheHits;
             if (limit <= 0) return [];
@@ -114,29 +102,27 @@ public class ContextRetrieval(VPetChatProcess process)
                     process.LastRetrievalError = "重排服务不可用，沿用混合召回顺序。";
                 }
             }
-            LastMilliseconds = timer.Elapsed.TotalMilliseconds;
-            timings.Enqueue(LastMilliseconds);
-            if (timings.Count > 200) timings.Dequeue();
-            var temperatureTimings = EmbeddingRequests + RerankRequests == requestsBefore ? hotTimings : coldTimings;
-            temperatureTimings.Enqueue(LastMilliseconds);
-            if (temperatureTimings.Count > 200) temperatureTimings.Dequeue();
-            Trace?.Invoke(new { kind = typeof(T).Name, query, limit, candidateCount = candidates.Count,
-                MinimumRerankScore, shortlistLimit = CandidateCount, milliseconds = LastMilliseconds, cacheHits = CacheHits - hitsBefore,
-                requests = EmbeddingRequests + RerankRequests - requestsBefore, ServiceUnavailable, error,
-                candidates = candidates.Select(x => new { text = x.Text, shortlisted = shortlist.Any(s => ReferenceEquals(s.Item, x.Item)) }),
-                ranked = shortlist.Select((x, i) => new { text = x.Text, recallScore = x.Score,
-                    rerankScore = rankedScores == null ? (float?)null : rankedScores[i], selected = selected.Contains(x.Item) }) });
+            if (timer != null)
+            {
+                double elapsedMs = timer.Elapsed.TotalMilliseconds;
+                Trace!.Invoke(new { kind = typeof(T).Name, query, limit, candidateCount = candidates.Count,
+                    MinimumRerankScore, shortlistLimit = CandidateCount, milliseconds = elapsedMs, cacheHits = CacheHits - hitsBefore,
+                    requests = EmbeddingRequests + RerankRequests - requestsBefore, ServiceUnavailable, error,
+                    candidates = candidates.Select(x => new { text = x.Text, shortlisted = shortlist.Any(s => ReferenceEquals(s.Item, x.Item)) }),
+                    ranked = shortlist.Select((x, i) => new { text = x.Text, recallScore = x.Score,
+                        rerankScore = rankedScores == null ? (float?)null : rankedScores[i], selected = selected.Contains(x.Item) }) });
+            }
             return selected;
         }
     }
 
     private List<(T Item, string Text, float Score)> Recall<T>(string query, IEnumerable<T> source,
-        out List<(T Item, string Text, string Key)> candidates, out string error, bool includeIgnored = false) where T : class, Iw2vSource, IInCheck
+        out List<(T Item, string Text, string Key)> candidates, out string error, bool includeIgnored = false) where T : class, Iw2vSource
     {
         error = "";
         ServiceUnavailable = false;
-        string currentScope = EmbeddingIdentity + "|" + RerankIdentity + "|" + QueryInstruction;
-        if (scope != currentScope) { Clear(); scope = currentScope; }
+        string currentScope = $"{EmbeddingIdentity}|{RerankIdentity}|{QueryInstruction}|{Volatile.Read(ref clearGeneration)}";
+        if (scope != currentScope) { vectors.Clear(); queries.Clear(); scores.Clear(); scope = currentScope; }
         candidates = source.Select(x =>
         {
             string text = string.Join("\n", x.EmbeddingTexts);
@@ -194,15 +180,17 @@ public class ContextRetrieval(VPetChatProcess process)
             queryVector = [];
             process.LastRetrievalError = "向量服务不可用，使用关键词检索。";
         }
+        var queryTerms = W2VEngine.TokenizeQuery(query, process.Localization);
         var results = candidates.Select(x =>
         {
-            float keyword = W2VEngine.ComputeKeywordSimilarity(query, x.Item.KeyWords.Concat([x.Text]), process.Localization);
+            float keyword = W2VEngine.ComputeKeywordSimilarity(queryTerms, x.Item.KeyWords.Concat([x.Text]), process.Localization);
             float similarity = keyword;
             if (queryVector.Length > 0 && currentVectors.TryGetValue(x.Key, out var vector) && vector.Length > 0)
                 similarity = 0.8f * W2VEngine.ComputeCosineSimilarity(queryVector, vector) + 0.2f * keyword;
-            return (x.Item, x.Text, Score: x.Item.InCheck(query, similarity));
+            float score = Math.Max(0, 1 - similarity * x.Item.ImportanceWeight_Muti - x.Item.ImportanceWeight_Plus);
+            return (x.Item, x.Text, Score: score);
         });
-        if (!includeIgnored) results = results.Where(x => x.Score < IInCheck.IgnoreValue);
+        if (!includeIgnored) results = results.Where(x => x.Score < Iw2vSource.IgnoreValue);
         return results.OrderBy(x => x.Score).ToList();
     }
 

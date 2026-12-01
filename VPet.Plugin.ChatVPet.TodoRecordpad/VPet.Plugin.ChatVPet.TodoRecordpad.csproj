@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Version>1.0.0</Version>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="1211_ChatVPetTodoRecordpad\**" />
+    <EmbeddedResource Remove="1211_ChatVPetTodoRecordpad\**" />
+    <None Remove="1211_ChatVPetTodoRecordpad\**" />
+    <Page Remove="1211_ChatVPetTodoRecordpad\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LinePutScript.Localization.WPF" Version="1.0.7" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="VPet-Simulator.Windows.Interface" Version="1.1.0.72" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChatVPet.ChatProcess\ChatVPet.ChatProcess.csproj" />
+  </ItemGroup>
+
+  <Target Name="SyncModPluginDll" AfterTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\1211_ChatVPetTodoRecordpad\plugin" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)\1211_ChatVPetTodoRecordpad\plugin" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,505 @@
+<pu:WindowX x:Class="VPet.Plugin.ChatVPet.TodoRecordpad.TodoManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
+        xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
+        mc:Ignorable="d"
+        Title="{ll:Str 'TODO 记录板管理'}"
+        Width="920" Height="600"
+        MinWidth="740" MinHeight="470"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        Style="{DynamicResource BaseWindowXStyle}"
+        Background="{DynamicResource PrimaryLighter}"
+        Foreground="{DynamicResource PrimaryText}"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Loaded="Window_Loaded"
+        Closed="Window_Closed">
+    <pu:WindowX.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="TodoCard" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SecondaryLighter}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SecondaryDark}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="10" />
+            </Style>
+
+            <Style x:Key="SectionTitle" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="FontSize" Value="13.5" />
+                <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryDarker}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="FieldLabel" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+            </Style>
+
+            <Style x:Key="SecondaryBtn" TargetType="Button">
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Padding" Value="11,4" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Background" Value="{DynamicResource SecondaryLight}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="pu:ButtonHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource Secondary}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+
+            <Style x:Key="CompactBtn" BasedOn="{StaticResource SecondaryBtn}" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="8,3" />
+            </Style>
+
+            <Style x:Key="AccentBtn" BasedOn="{StaticResource SecondaryBtn}" TargetType="Button">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimaryDarker}" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource DARKPrimaryDark}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource DARKPrimaryText}" />
+            </Style>
+
+            <Style x:Key="CompactAccentBtn" BasedOn="{StaticResource AccentBtn}" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="8,3" />
+            </Style>
+
+            <Style x:Key="DangerBtn" BasedOn="{StaticResource SecondaryBtn}" TargetType="Button">
+                <Setter Property="Background" Value="{DynamicResource SecondaryLighter}" />
+                <Setter Property="Foreground" Value="#DC2626" />
+                <Setter Property="BorderBrush" Value="#DC2626" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="#28DC2626" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="#DC2626" />
+            </Style>
+
+            <Style x:Key="CompactDangerBtn" BasedOn="{StaticResource DangerBtn}" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="8,3" />
+            </Style>
+
+            <Style x:Key="PillBtn" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="9,3" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Background" Value="{DynamicResource SecondaryLight}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="pu:ButtonHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource Secondary}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+
+            <Style x:Key="ActivePillBtn" BasedOn="{StaticResource PillBtn}" TargetType="Button">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimaryDarker}" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource DARKPrimaryDark}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource DARKPrimaryText}" />
+            </Style>
+
+            <Style x:Key="TodoTextBox" BasedOn="{StaticResource StandardTextBoxStyle}" TargetType="TextBox">
+                <Setter Property="Height" Value="28" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Padding" Value="7,0" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="pu:TextBoxHelper.CornerRadius" Value="5" />
+            </Style>
+
+            <Style x:Key="TodoComboBox" BasedOn="{StaticResource StandardComboBoxStyle}" TargetType="ComboBox">
+                <Setter Property="Height" Value="28" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Padding" Value="7,0,18,0" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="MaxDropDownHeight" Value="260" />
+                <Setter Property="VirtualizingPanel.ScrollUnit" Value="Item" />
+                <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+                <Setter Property="pu:ComboBoxHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ComboBoxHelper.ItemsHeight" Value="26" />
+                <Setter Property="pu:ComboBoxHelper.ItemsPadding" Value="10,0" />
+                <Setter Property="pu:DropDownHelper.MinHeight" Value="0" />
+                <Setter Property="pu:DropDownHelper.MaxHeight" Value="260" />
+            </Style>
+        </ResourceDictionary>
+    </pu:WindowX.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Toolbar -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btnNewTodo" Style="{StaticResource AccentBtn}" Margin="0,0,6,0"
+                        Content="{ll:Str '+ 新建待办'}" Click="BtnNewTodo_Click" />
+                <Button x:Name="btnToggleBoard" Style="{StaticResource SecondaryBtn}"
+                        Content="{ll:Str '显示悬浮看板'}" Click="BtnToggleBoard_Click" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox x:Name="tbSearch" Style="{StaticResource TodoTextBox}" Width="210" Margin="0,0,8,0"
+                         pu:TextBoxHelper.Watermark="{ll:Str '搜索标题、说明或分类…'}"
+                         TextChanged="TbSearch_TextChanged" />
+                <Button x:Name="btnStatusOpen" Style="{StaticResource ActivePillBtn}" Margin="0,0,4,0"
+                        Content="{ll:Str '未完成'}" Click="BtnStatusOpen_Click" />
+                <Button x:Name="btnStatusAll" Style="{StaticResource PillBtn}" Margin="0,0,4,0"
+                        Content="{ll:Str '全部'}" Click="BtnStatusAll_Click" />
+                <Button x:Name="btnStatusDone" Style="{StaticResource PillBtn}" Margin="0,0,8,0"
+                        Content="{ll:Str '已完成'}" Click="BtnStatusDone_Click" />
+                <ComboBox x:Name="cbPriorityFilter" Style="{StaticResource TodoComboBox}" Width="106"
+                          SelectionChanged="CbPriorityFilter_SelectionChanged" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- 3-Column Master-Detail Body -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="195" />
+                <ColumnDefinition Width="*" MinWidth="250" />
+                <ColumnDefinition Width="345" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Column: Category Sidebar -->
+            <Border Grid.Column="0" Style="{StaticResource TodoCard}" Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CompactBtn}"
+                                Content="{ll:Str '+ 新建'}" Click="BtnAddCategory_Click" />
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{ll:Str '分类'}" />
+                    </DockPanel>
+
+                    <Border x:Name="newCategoryBox" Grid.Row="1" Margin="0,0,0,8" Visibility="Collapsed">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource CompactAccentBtn}" Margin="4,0,0,0"
+                                    Content="{ll:Str '确定'}" Click="BtnConfirmNewCategory_Click" />
+                            <TextBox x:Name="tbNewCategory" Style="{StaticResource TodoTextBox}" Height="26"
+                                     pu:TextBoxHelper.Watermark="{ll:Str '输入新分类名…'}"
+                                     KeyDown="TbNewCategory_KeyDown" />
+                        </DockPanel>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <ItemsControl x:Name="icCategories">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="6" Padding="8,6" Margin="0,0,0,3" Cursor="Hand"
+                                                ToolTip="{Binding ToolTipText}"
+                                                MouseLeftButtonUp="CategoryRow_MouseLeftButtonUp">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PrimaryLight}" />
+                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Border.ContextMenu>
+                                                <ContextMenu Visibility="{Binding ContextMenuVisibility}">
+                                                    <MenuItem Header="{ll:Str '重命名分类'}" Click="MenuRenameCategory_Click"
+                                                              CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{ll:Str '删除分类'}" Click="MenuDeleteCategory_Click"
+                                                              CommandParameter="{Binding}" />
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" CornerRadius="8" Padding="6,1" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource SecondaryLight}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="#38FFFFFF" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding OpenCount}" FontSize="11" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock Text="{Binding Label}" FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                                                            <Setter Property="FontWeight" Value="Normal" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock x:Name="tbEmptyCategories"
+                                       Text="{ll:Str '暂无分类，点击上方「+ 新建」或等待 AI 自动创建。'}"
+                                       FontSize="11.5" Opacity="0.65" TextWrapping="Wrap" Margin="4,8,4,4"
+                                       Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border x:Name="renameCategoryBox" Grid.Row="3" Margin="0,6,0,6" Visibility="Collapsed">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource CompactAccentBtn}" Margin="4,0,0,0"
+                                    Content="{ll:Str '改名'}" Click="BtnConfirmRenameCategory_Click" />
+                            <TextBox x:Name="tbRenameCategory" Style="{StaticResource TodoTextBox}" Height="26"
+                                     pu:TextBoxHelper.Watermark="{ll:Str '输入新名称…'}"
+                                     KeyDown="TbRenameCategory_KeyDown" />
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button x:Name="btnRenameCategory" Style="{StaticResource CompactBtn}" Margin="0,0,5,0"
+                                Content="{ll:Str '重命名'}" Click="BtnRenameCategory_Click" />
+                        <Button x:Name="btnDeleteCategory" Style="{StaticResource CompactDangerBtn}"
+                                Content="{ll:Str '删除'}" Click="BtnDeleteCategory_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Middle Column: Task List + Direct Quick Add -->
+            <Border Grid.Column="1" Style="{StaticResource TodoCard}" Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="listHeaderText" Grid.Row="0" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+
+                    <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CompactAccentBtn}" Height="28" Margin="6,0,0,0"
+                                Content="{ll:Str '添加'}" Click="BtnDirectAdd_Click" />
+                        <TextBox x:Name="tbDirectAdd" Style="{StaticResource TodoTextBox}"
+                                 pu:TextBoxHelper.Watermark="{ll:Str '直接输入待办标题并回车（不经 AI，写入当前分类）…'}"
+                                 KeyDown="TbDirectAdd_KeyDown" />
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <ItemsControl x:Name="icItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="6" Padding="8,7" Margin="0,0,0,6" Cursor="Hand"
+                                                MouseLeftButtonUp="TaskRow_MouseLeftButtonUp">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource PrimaryLighter}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource SecondaryDark}" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PrimaryLight}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                                                            <Setter Property="BorderThickness" Value="1.5" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <CheckBox Style="{DynamicResource ThemedCheckBoxStyle}"
+                                                              IsChecked="{Binding Done, Mode=OneWay}"
+                                                              VerticalAlignment="Center" Margin="0,0,8,0" Cursor="Hand"
+                                                              Click="TaskRowCheckBox_Click" />
+                                                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                             Fill="{Binding PriorityBrush}" ToolTip="{Binding PriorityToolTip}" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding IdLabel}" FontSize="10.5"
+                                                               Opacity="0.5" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="🖼" FontSize="11.5"
+                                                               Margin="6,0,0,0" VerticalAlignment="Center"
+                                                               ToolTip="{ll:Str '已附带图片'}"
+                                                               Visibility="{Binding ImageVisibility}" />
+                                                    <Border Background="{DynamicResource SecondaryLight}" CornerRadius="4"
+                                                            Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                            Visibility="{Binding CategoryBadgeVisibility}">
+                                                        <TextBlock Text="{Binding Category}" FontSize="10.5" Opacity="0.85" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Title}" FontSize="13" TextWrapping="Wrap"
+                                                               VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                <Setter Property="Opacity" Value="0.96" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Done}" Value="True">
+                                                                        <Setter Property="FontWeight" Value="Normal" />
+                                                                        <Setter Property="Opacity" Value="0.55" />
+                                                                        <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Detail}" FontSize="11.5" Opacity="0.72"
+                                                           TextTrimming="CharacterEllipsis" MaxHeight="34"
+                                                           TextWrapping="Wrap" Margin="24,3,0,0"
+                                                           Visibility="{Binding DetailVisibility}" />
+                                                <TextBlock Text="{Binding TimeLine}" FontSize="10.5" Opacity="0.52"
+                                                           Margin="24,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock x:Name="tbEmptyList"
+                                       Text="{ll:Str '当前筛选下暂无待办事项'}"
+                                       FontSize="12.5" Opacity="0.65" HorizontalAlignment="Center"
+                                       Margin="8,28,8,8" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Right Column: Formal Detail & Editor Pane -->
+            <Border Grid.Column="2" Style="{StaticResource TodoCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,2">
+                        <CheckBox x:Name="chkEditorDone" DockPanel.Dock="Right"
+                                  Style="{DynamicResource ThemedCheckBoxStyle}"
+                                  Content="{ll:Str '已完成'}" FontSize="12.5"
+                                  VerticalAlignment="Center" Cursor="Hand"
+                                  Checked="EditorField_Changed" Unchecked="EditorField_Changed" />
+                        <TextBlock x:Name="editorHeaderText" Style="{StaticResource SectionTitle}" FontSize="14"
+                                   Text="{ll:Str '新建待办'}" />
+                    </DockPanel>
+
+                    <TextBlock x:Name="editorMetaText" Grid.Row="1" FontSize="11.5" Opacity="0.7" Margin="0,0,0,8" />
+
+                    <StackPanel Grid.Row="2" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{ll:Str '标题'}" />
+                        <TextBox x:Name="tbTitle" Style="{StaticResource TodoTextBox}" Height="30"
+                                 pu:TextBoxHelper.Watermark="{ll:Str '输入待办标题…'}"
+                                 TextChanged="EditorField_Changed" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="3" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{ll:Str '分类（可手动输入新分类）'}" />
+                            <ComboBox x:Name="cbCategory" Style="{StaticResource TodoComboBox}" IsEditable="True"
+                                      ToolTip="{ll:Str '选择已有分类，或直接输入新分类名称'}"
+                                      SelectionChanged="EditorField_Changed" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{ll:Str '优先级'}" />
+                            <ComboBox x:Name="cbPriority" Style="{StaticResource TodoComboBox}" Width="92"
+                                      SelectionChanged="EditorField_Changed" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="{ll:Str '详细说明'}" />
+
+                    <TextBox x:Name="tbDetail" Grid.Row="5" Style="{StaticResource TodoTextBox}"
+                             Height="Auto" MinHeight="100" Padding="7,5"
+                             VerticalContentAlignment="Top" TextWrapping="Wrap"
+                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                             pu:TextBoxHelper.Watermark="{ll:Str '补充说明、步骤或备注（可选）…'}"
+                             TextChanged="EditorField_Changed" />
+
+                    <Border x:Name="imagePreviewFrame" Grid.Row="6"
+                            Background="{DynamicResource PrimaryLighter}"
+                            BorderBrush="{DynamicResource SecondaryDark}"
+                            BorderThickness="1" CornerRadius="5" Padding="4" Margin="0,6,0,4"
+                            Visibility="Collapsed">
+                        <Image x:Name="imagePreview" MaxHeight="96" Stretch="Uniform" Cursor="Hand"
+                               MouseLeftButtonUp="ImagePreview_MouseLeftButtonUp" />
+                    </Border>
+
+                    <WrapPanel Grid.Row="7" Margin="0,6,0,2">
+                        <Button Style="{StaticResource CompactBtn}" Margin="0,0,5,4"
+                                Content="{ll:Str '选图'}" Click="BtnPickImage_Click" />
+                        <Button Style="{StaticResource CompactBtn}" Margin="0,0,5,4"
+                                Content="{ll:Str '粘图'}" Click="BtnPasteImage_Click" />
+                        <Button x:Name="btnViewImage" Style="{StaticResource CompactBtn}" Margin="0,0,5,4"
+                                Content="{ll:Str '查看大图'}" Click="BtnViewImage_Click" Visibility="Collapsed" />
+                        <Button x:Name="btnRemoveImage" Style="{StaticResource CompactDangerBtn}" Margin="0,0,5,4"
+                                Content="{ll:Str '删图'}" Click="BtnRemoveImage_Click" Visibility="Collapsed" />
+                        <TextBlock x:Name="imageStatusText" FontSize="11.5" Opacity="0.78"
+                                   VerticalAlignment="Center" Margin="2,0,0,4" Text="{ll:Str '无图片'}" />
+                    </WrapPanel>
+
+                    <DockPanel Grid.Row="8" Margin="0,10,0,0">
+                        <Button x:Name="btnDeleteItem" DockPanel.Dock="Left" Style="{StaticResource DangerBtn}"
+                                Content="{ll:Str '删除'}" Click="BtnDeleteItem_Click" Visibility="Collapsed" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="btnResetEditor" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"
+                                    Content="{ll:Str '清空'}" Click="BtnResetEditor_Click" />
+                            <Button x:Name="btnSaveEditor" Style="{StaticResource AccentBtn}"
+                                    Content="{ll:Str '创建待办'}" Click="BtnSaveEditor_Click" />
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</pu:WindowX>

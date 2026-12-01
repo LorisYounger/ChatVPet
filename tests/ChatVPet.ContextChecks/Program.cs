@@ -84,7 +84,7 @@ VPetChatProcess NewProcess() => new()
 VPetChatProcess.AIAPIAskResult Summary(string text) => new()
 { Reply = JsonConvert.SerializeObject(new { summary = text, diary = "this batch diary" }) };
 void Ask(VPetChatProcess process, string message) => process.Ask(message, _ => { }, new());
-Dialogue Entry(VPetChatProcess process, string question) => new(question, "answer", process.Localization);
+Dialogue Entry(VPetChatProcess process, string question) => new(question, "answer");
 
 foreach (var (language, label) in new[] { ("zh-Hans", "近期互动"), ("zh-Hant", "近期互動"), ("en", "Recent events") })
 {
@@ -289,7 +289,7 @@ int purchases = 0, resultAttempts = 0;
 var wireRequests = new List<ChatMessage[]>();
 p.Dialogues.Add(Entry(p, "earlier turn"));
 p.HostState = "state before purchase";
-p.Tools.Add(new ToolUse("buy", "buy bread", ["buy", "bread"], [], [], p.Localization)
+p.Tools.Add(new ToolUse("buy", "buy bread", ["buy", "bread"], [], [])
 { Execute = (_, _) => { purchases++; return new() { Status = "applied", Facts = "bought bread for 8" }; } });
 p.ToolAPIAskFunction = (_, _, _) => new() { ToolCalls = [new() { Code = "buy" }, new() { Code = "finish" }] };
 p.AIAPIAskFunction = (_, messages, _) =>
@@ -379,10 +379,10 @@ p = NewProcess();
 p.MaxHistoryBeforeCompress = 0; p.MaxHistoryCount = 0; p.MemoryLimit = 5;
 p.AIAPIEmbeddingFunction = inputs => inputs.Select(_ => new float[] { 1, 0 }).ToArray();
 p.AIAPIRerankFunction = (_, docs) => docs.Select(_ => .9f).ToArray();
-var failedLookup = new Dialogue("薄荷不叫小青，现在叫云芽。面包买到了吗？", "错误答案标记：没找到，所以没买。", p.Localization)
+var failedLookup = new Dialogue("薄荷不叫小青，现在叫云芽。面包买到了吗？", "错误答案标记：没找到，所以没买。")
 {
     Turn = new() { OperationsFinished = true, Receipts = [
-        new() { Tool = "历史补查", Status = "not_found", Facts = "没有找到相关历史或日记。" },
+        new() { StepId = "recall", Tool = "历史补查", Status = "not_found", Facts = "没有找到相关历史或日记。" },
         new() { Tool = "buy_item", Status = "applied", Facts = "已购买1个，实付8，未食用。" }] }
 };
 p.Dialogues.Add(failedLookup);
@@ -408,7 +408,7 @@ p.MaxHistoryCount = 1;
 p.MemoryLimit = 5;
 const string repeatedQuestion = "之前我给手铃起的名字是什么？";
 var emptyLookup = Entry(p, repeatedQuestion);
-emptyLookup.Turn = new() { OperationsFinished = true, Receipts = [new() { Tool = "历史补查", Status = "not_found" }] };
+emptyLookup.Turn = new() { OperationsFinished = true, Receipts = [new() { StepId = "recall", Tool = "历史补查", Status = "not_found" }] };
 p.Dialogues.Add(emptyLookup);
 foreach (string price in new[] { "实付八元", "实付七元" })
 {
@@ -458,7 +458,7 @@ p = NewProcess();
 p.AIAPIAskFunction = (_, messages, _) => new() { Reply = messages[^1].FromHost ? "[expression:gentle]\nOK" : "[delegate][expression:gentle]\nChecking." };
 p.AIAPIRerankFunction = (_, docs) => docs.Select(_ => 0f).ToArray();
 foreach (string code in new[] { "list_items", "read_state", "buy_item" })
-    p.Tools.Add(new ToolUse(code, "lookup", ["lookup"], [], [], p.Localization) { ReadOnly = code != "buy_item" });
+    p.Tools.Add(new ToolUse(code, "lookup", ["lookup"], [], []) { ReadOnly = code != "buy_item" });
 string[] offered = [];
 p.ToolAPIAskFunction = (_, _, tools) =>
 {
@@ -529,7 +529,7 @@ permissions.Ask("带观察的授权句", "视觉AI描述：桌宠穿着红短裙
 var mixedTurn = permissions.Dialogues[^1].Turn!;
 Check(mixedTurn.Allow && mixedTurn.Summary.Length > 0 && permissions.Summaries.Single().Allow && permissions.DiaryEntries.Single().Allow,
     "Mixed summary/diary containing at least one authorized turn is marked trainable");
-var sanitizedPrefix = mixedTurn.TrainingPrefix(0, out bool sameInput, out string omissionReason, permissions.Dialogues, permissions.Summaries.Single().Allow);
+var sanitizedPrefix = mixedTurn.TrainingPrefix(0, out bool sameInput, out string omissionReason);
 Check(sanitizedPrefix != null && omissionReason.Length == 0 && !sameInput
     && sanitizedPrefix.All(m => !m.Content.Contains("未授权秘密") && !m.Content.Contains("未授权近期句"))
     && sanitizedPrefix.Any(m => m.Content.Contains("已授权第二句"))
@@ -544,7 +544,7 @@ allPrivate.Ask("私密2", "", _ => { }, new(), false);
 allPrivate.Ask("私密3", "", _ => { }, new(), false);
 allPrivate.Ask("后来开启授权的一句", "", _ => { }, new(), true);
 var afterPrivate = allPrivate.Dialogues[^1].Turn!;
-var strippedPrivate = afterPrivate.TrainingPrefix(0, out _, out _, allPrivate.Dialogues, allPrivate.Summaries.Single().Allow);
+var strippedPrivate = afterPrivate.TrainingPrefix(0, out _, out _);
 Check(!allPrivate.Summaries.Single().Allow && !allPrivate.DiaryEntries.Single().Allow
     && strippedPrivate != null && strippedPrivate.All(m => !m.Content.Contains("纯私密提要") && !m.Content.Contains("私密")),
     "Purely unauthorized summary stays excluded while later authorized turns still export cleanly");

@@ -15,7 +15,6 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using VPet_Simulator.Windows.Interface;
 using ChatVPet.ChatProcess;
-using System.Collections.ObjectModel;
 
 namespace VPet.Plugin.ChatVPet
 {
@@ -31,15 +30,6 @@ namespace VPet.Plugin.ChatVPet
             public string Question => score.HasValue ? $"[{score:F3}] {entry.Question}" : entry.Question;
             public string Answer => ChatProtocol.TryParse(entry.Answer, false, out var header) ? header.Body : entry.Answer;
             public string Receipts => string.Join(Environment.NewLine, entry.Turn?.Receipts.Select(r => r.ToContext()) ?? []);
-        }
-        private void Hyperlink_Click(object sender, RoutedEventArgs e)
-        {
-            ExtensionFunction.StartURL("https://github.com/LorisYounger/ChatVPet");
-        }
-
-        private void Hyperlink_Click_1(object sender, RoutedEventArgs e)
-        {
-            ExtensionFunction.StartURL("https://github.com/LorisYounger/ChatVPet/blob/main/TrainingProtocol.md");
         }
         private async void ImportCloud(object sender, RoutedEventArgs e)
         {
@@ -63,8 +53,8 @@ namespace VPet.Plugin.ChatVPet
             catch (Exception ex) { MessageBox.Show(this, ex.Message); }
         }
 
-        ObservableCollection<string> Knowledges = new ObservableCollection<string>();
-        ObservableCollection<string> Tools = new ObservableCollection<string>();
+        string[] Knowledges = [];
+        string[] Tools = [];
         public winSetting(CVPPlugin plugin)
         {
             InitializeComponent();
@@ -104,7 +94,7 @@ namespace VPet.Plugin.ChatVPet
                 tbEmbeddingModel.Text = plugin.OpenAIConfig.EmbeddingModel;
                 lbSpend.Content = plugin.TotalTokensUsage.ToString() + " Token";
             }
-            tbSystem.Text = ChatProtocol.RenderSystem(plugin.MW.Core.Save!.Name, plugin.MW.Core.Save!.HostName, cbChatVPetPrompt.IsChecked == true);
+            tbSystem.Text = plugin.RenderSystemPrompt(cbChatVPetPrompt.IsChecked == true);
             cbChatVPetPrompt.Checked += PromptChanged;
             cbChatVPetPrompt.Unchecked += PromptChanged;
             swShowToken.IsChecked = plugin.ShowToken;
@@ -124,20 +114,21 @@ namespace VPet.Plugin.ChatVPet
             tbHistoryBudget.Text = plugin.HistoryCharacterBudget.ToString();
             tbSummaryLimit.Text = plugin.SummaryCharacterLimit.ToString();
             tbRequestLimit.Text = plugin.RequestCharacterLimit.ToString();
+            tbRecallMemoryLimit.Text = plugin.RecallMemoryLimit.ToString();
             tbDiaryDecayRate.Text = plugin.DiaryDecayRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
 
             tbKnow.Text = plugin.KnowledgeDataBase;
-            Knowledges = new ObservableCollection<string>(process.KnowledgeDataBases.Select(x => x.KnowledgeData));
+            Knowledges = process.KnowledgeDataBases.Select(x => x.KnowledgeData).ToArray();
             Loaded += async (_, _) => await LoadDialogue();
-            Tools = new ObservableCollection<string>(process.Tools.Select(x => x.Code + ": " + x.Descriptive).ToList());
+            Tools = process.Tools.Select(x => x.Code + ": " + x.Descriptive).ToArray();
 
             lbKnow.ItemsSource = Knowledges;
             lbTool.ItemsSource = Tools;
         }
         private void PromptChanged(object sender, RoutedEventArgs e)
         {
-            tbSystem.Text = ChatProtocol.RenderSystem(plugin.MW.Core.Save!.Name, plugin.MW.Core.Save!.HostName, cbChatVPetPrompt.IsChecked == true);
+            tbSystem.Text = plugin.RenderSystemPrompt(cbChatVPetPrompt.IsChecked == true);
         }
 
         private async Task LoadDialogue()
@@ -155,7 +146,7 @@ namespace VPet.Plugin.ChatVPet
         }
         private async void btnSave_Click(object sender, RoutedEventArgs e)
         {           
-            string embeddingBaseUrl = tbAPIURL.Text
+            string apiBaseUrl = tbAPIURL.Text
                 .Replace("/chat/completions", "", StringComparison.OrdinalIgnoreCase)
                 .TrimEnd('/');
             if (plugin.TalkAPI?.IsEnabled == false)
@@ -168,23 +159,24 @@ namespace VPet.Plugin.ChatVPet
                 || !int.TryParse(tbRetrievalTimeout.Text, out int timeout) || timeout <= 0
                 || !int.TryParse(tbMaxHistory.Text, out int maxHistory) || maxHistory < 0
                 || !int.TryParse(tbMaxKnow.Text, out int maxKnowledge) || maxKnowledge < 0
-                || !int.TryParse(tbMaxTool.Text, out int maxTools) || maxTools < 0
+                || !int.TryParse(tbMaxTool.Text, out int maxTools) || maxTools < 1
                 || !int.TryParse(tbMaxRound.Text, out int maxRounds) || maxRounds <= 0
                 || !int.TryParse(tbMaxHistoryBeforeCompress.Text, out int compressAt) || compressAt < 0
-                || !int.TryParse(tbDiaryKeepRecentCount.Text, out int keepRecent) || keepRecent < 0
+                || !int.TryParse(tbDiaryKeepRecentCount.Text, out int keepRecent) || keepRecent < 1
                 || compressAt > 0 && keepRecent >= compressAt
                 || !int.TryParse(tbHistoryBudget.Text, out int historyBudget) || historyBudget <= 0
                 || !int.TryParse(tbSummaryLimit.Text, out int summaryLimit) || summaryLimit <= 0 || summaryLimit >= historyBudget
                 || !int.TryParse(tbRequestLimit.Text, out int requestLimit) || requestLimit <= historyBudget + summaryLimit
+                || !int.TryParse(tbRecallMemoryLimit.Text, out int recallMemoryLimit) || recallMemoryLimit < (int)Math.Ceiling(process.MemoryLimit * 1.5) || recallMemoryLimit > 100
                 || !float.TryParse(tbDiaryDecayRate.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float decay) || !float.IsFinite(decay) || decay < 0 || decay > 1)
             {
-                MessageBox.Show("请检查数量、温度、超时和衰减率。压缩保留轮数须小于触发轮数；字符限制须满足：0 < 提要上限 < 整理阈值，且请求上限大于两者之和。衰减率为0到1。");
+                MessageBox.Show("请检查数量、温度、超时、补查条数和衰减率。最大工具数与压缩保留轮数须至少为 1，且压缩保留轮数须小于触发轮数；字符限制须满足：0 < 提要上限 < 整理阈值，且请求上限大于两者之和；补查最多条数为 8-100；衰减率为 0 到 1。");
                 return;
             }
             plugin.OpenAIConfig = new OpenAIChatConfig
             {
                 ApiKey = tbAPIKey.Text,
-                ApiUrl = embeddingBaseUrl,
+                ApiUrl = apiBaseUrl,
                 WebProxy = tbWebProxy.Text,
                 Model = cbModel.Text,
                 UseChatVPetPrompt = cbChatVPetPrompt.IsChecked == true,
@@ -224,6 +216,7 @@ namespace VPet.Plugin.ChatVPet
             plugin.HistoryCharacterBudget = historyBudget;
             plugin.SummaryCharacterLimit = summaryLimit;
             plugin.RequestCharacterLimit = requestLimit;
+            plugin.RecallMemoryLimit = recallMemoryLimit;
             plugin.DiaryDecayRate = decay;
 
             plugin.KnowledgeDataBase = tbKnow.Text;
@@ -295,7 +288,7 @@ namespace VPet.Plugin.ChatVPet
 
         private async void btn_ClearVectorCache(object sender, RoutedEventArgs e)
         {
-            await Task.Run(process.ClearRetrievalCache);
+            await Task.Run(process.Retrieval.Clear);
             MessageBox.Show("向量缓存已清除".Translate());
         }
 
@@ -309,9 +302,9 @@ namespace VPet.Plugin.ChatVPet
                 lbTool.ItemsSource = Tools;
                 return;
             }
-            lbKnow.ItemsSource = new ObservableCollection<string>(Knowledges.Where(x => x.Contains(search)));
-            lbHistory.ItemsSource = history.Where(row => row.Question.Contains(search) || row.Entry.Answer.Contains(search) || row.Receipts.Contains(search));
-            lbTool.ItemsSource = new ObservableCollection<string>(Tools.Where(x => x.Contains(search)));
+            lbKnow.ItemsSource = Knowledges.Where(x => x.Contains(search)).ToArray();
+            lbHistory.ItemsSource = history.Where(row => row.Question.Contains(search) || row.Entry.Answer.Contains(search) || row.Receipts.Contains(search)).ToArray();
+            lbTool.ItemsSource = Tools.Where(x => x.Contains(search)).ToArray();
         }
 
         private async void btn_SearchDB_vec(object sender, RoutedEventArgs e)
@@ -327,13 +320,11 @@ namespace VPet.Plugin.ChatVPet
 
             var result = await Task.Run(() => process.QuerySimilar(search));
 
-            lbKnow.ItemsSource = new ObservableCollection<string>(
-                result.Knowledges.Select(x => $"[{x.Score:F3}] {x.Item.KnowledgeData}"));
+            lbKnow.ItemsSource = result.Knowledges.Select(x => $"[{x.Score:F3}] {x.Item.KnowledgeData}").ToArray();
 
             lbHistory.ItemsSource = result.Dialogues.Select(hit => new HistoryRow(hit.Item, hit.Score)).ToArray();
 
-            lbTool.ItemsSource = new ObservableCollection<string>(
-                result.Tools.Select(x => $"[{x.Score:F3}] {x.Item.Code}: {x.Item.Descriptive}"));
+            lbTool.ItemsSource = result.Tools.Select(x => $"[{x.Score:F3}] {x.Item.Code}: {x.Item.Descriptive}").ToArray();
         }
 
         private void SelectWebSearchMode(string? mode)

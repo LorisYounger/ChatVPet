@@ -69,11 +69,10 @@ namespace ChatVPet.ChatProcess
         /// 创建日记条目
         /// </summary>
         /// <param name="summary">日记摘要文本</param>
-        /// <param name="localization">本地化实例</param>
         /// <param name="baseImportanceWeight">基础重要性权重</param>
         /// <param name="recordedAt">记录时间（null 取当前时间）</param>
-        public DiaryEntry(string summary, ILocalization localization, float baseImportanceWeight = 2f, DateTime? recordedAt = null)
-            : base("", summary, localization)
+        public DiaryEntry(string summary, float baseImportanceWeight = 2f, DateTime? recordedAt = null)
+            : base("", summary)
         {
             RecordedAt = recordedAt ?? DateTime.Now;
             BaseImportanceWeight = baseImportanceWeight;

@@ -43,8 +43,7 @@ public partial class ChatTurn
 {
     public List<ReplyFeedback> Feedback { get; set; } = [];
 
-    public List<ChatMessage>? TrainingPrefix(int revision, out bool same, out string omission,
-        IReadOnlyList<Dialogue>? sessionDialogues = null, bool? summaryAllowed = null)
+    public List<ChatMessage>? TrainingPrefix(int revision, out bool same, out string omission)
     {
         same = true;
         omission = "";
@@ -56,43 +55,32 @@ public partial class ChatTurn
             history = [.. TrainingHistory];
             same &= TrainingHistory.Count == History.Count;
         }
-        else if (InputAuthorized)
+        else
         {
             history = [.. History];
         }
-        else if (sessionDialogues != null && History.Count > 0)
+
+        List<ChatMessage> prefix = [.. history];
+        if (DirectPluginId.Length > 0 && Initial.Raw.Length == 0)
         {
-            history = FilterAuthorizedHistory(History, sessionDialogues, TurnId);
-            same &= history.Count == History.Count;
+            if (revision == 0) throw new InvalidOperationException("直通工具回合没有初答版本。");
         }
         else
         {
-            history = [];
-            same &= History.Count == 0;
+            string initialInput;
+            if (TrainingInitialInput.Length > 0)
+            {
+                initialInput = TrainingInitialInput;
+                same &= initialInput == InitialInput;
+            }
+            else
+            {
+                initialInput = InitialInput;
+            }
+            prefix.Add(new("user", initialInput));
+            if (revision == 0) return prefix;
+            prefix.Add(new("assistant", Initial.Raw));
         }
-
-        string initialInput;
-        if (TrainingInitialInput.Length > 0)
-        {
-            initialInput = TrainingInitialInput;
-            same &= initialInput == InitialInput;
-        }
-        else if (InputAuthorized)
-        {
-            initialInput = InitialInput;
-        }
-        else
-        {
-            string authorizedSummary = summaryAllowed == true ? Summary : "";
-            initialInput = ChatProtocol.UserMessage(Original, State, reference: "", observation: Observation,
-                summary: authorizedSummary, language: Language, events: HostEvents);
-            same &= initialInput == InitialInput;
-        }
-
-        List<ChatMessage> prefix = [.. history, new("user", initialInput)];
-        if (revision == 0) return prefix;
-
-        prefix.Add(new("assistant", Initial.Raw));
         foreach (var exchange in Results)
         {
             string trainingInput = exchange.TrainingInput.Length > 0 ? exchange.TrainingInput : exchange.Input;
@@ -104,43 +92,19 @@ public partial class ChatTurn
         throw new InvalidOperationException("找不到这个已完成的回执版本。");
     }
 
-    private static List<ChatMessage> FilterAuthorizedHistory(List<ChatMessage> history, IReadOnlyList<Dialogue> sessionDialogues, string currentTurnId)
-    {
-        var authorizedContents = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var d in sessionDialogues)
-        {
-            if (d.DialogueId == currentTurnId || d.Turn is not { Allow: true }) continue;
-            foreach (var msg in d.ToMessages(compactHistory: true))
-                authorizedContents.Add(msg.Content);
-        }
-        var filtered = new List<ChatMessage>(history.Count);
-        int i = 0;
-        while (i < history.Count)
-        {
-            if (history[i].Role == "user" && i + 1 < history.Count && history[i + 1].Role == "assistant")
-            {
-                if (authorizedContents.Contains(history[i].Content) && authorizedContents.Contains(history[i + 1].Content))
-                {
-                    filtered.Add(history[i]);
-                    filtered.Add(history[i + 1]);
-                }
-                i += 2;
-            }
-            else
-            {
-                if (authorizedContents.Contains(history[i].Content))
-                    filtered.Add(history[i]);
-                i++;
-            }
-        }
-        return filtered;
-    }
-
     public List<ChatMessage> ReplyPrefix(int revision)
     {
-        List<ChatMessage> messages = [.. History, new("user", InitialInput)];
-        if (revision == 0) return messages;
-        messages.Add(new("assistant", Initial.Raw));
+        List<ChatMessage> messages = [.. History];
+        if (DirectPluginId.Length > 0 && Initial.Raw.Length == 0)
+        {
+            if (revision == 0) throw new InvalidOperationException("直通工具回合没有初答版本。");
+        }
+        else
+        {
+            messages.Add(new("user", InitialInput));
+            if (revision == 0) return messages;
+            messages.Add(new("assistant", Initial.Raw));
+        }
         foreach (var exchange in Results)
         {
             messages.Add(new("user", exchange.Input, true));
@@ -177,7 +141,6 @@ public partial class VPetChatProcess
             turn.Initial = header;
             turn.AnswerVersion++;
             dialogue.Answer = raw;
-            dialogue.KeyWords = [string.Join(" ", Localization.WordSplit(dialogue.Question)), string.Join(" ", Localization.WordSplit(raw))];
             Checkpoint?.Invoke();
             return true;
         }

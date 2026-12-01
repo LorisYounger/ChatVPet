@@ -31,7 +31,7 @@ namespace VPet.Plugin.ChatVPet
         /// </summary>
         public int MaxRecallCount
         {
-            get => MW.Set["ChatVPetProcess"].GetInt("MaxRecallCount", 5);
+            get => MW.Set["ChatVPetProcess"].GetInt("MaxRecallCount", 6);
             set => MW.Set["ChatVPetProcess"][(gint)"MaxRecallCount"] = value;
         }
 
@@ -78,7 +78,7 @@ namespace VPet.Plugin.ChatVPet
 
         public int MaxHistoryCount
         {
-            get => MW.Set["ChatVPetProcess"].GetInt("MaxHistoryCount", 6);
+            get => MW.Set["ChatVPetProcess"].GetInt("MaxHistoryCount", 10);
             set => MW.Set["ChatVPetProcess"][(gint)"MaxHistoryCount"] = value;
         }
 
@@ -134,6 +134,12 @@ namespace VPet.Plugin.ChatVPet
         {
             get => MW.Set["ChatVPetProcess"].GetInt("RequestCharacterLimit", 48000);
             set => MW.Set["ChatVPetProcess"][(gint)"RequestCharacterLimit"] = value;
+        }
+
+        public int RecallMemoryLimit
+        {
+            get => MW.Set["ChatVPetProcess"].GetInt("RecallMemoryLimit", 20);
+            set => MW.Set["ChatVPetProcess"][(gint)"RecallMemoryLimit"] = value;
         }
 
         /// <summary>

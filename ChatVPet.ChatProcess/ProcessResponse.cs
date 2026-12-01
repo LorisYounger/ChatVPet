@@ -42,10 +42,6 @@ namespace ChatVPet.ChatProcess
         /// 是否强制停止处理循环
         /// </summary>
         public bool ForceToStop { get; set; } = false;
-        /// <summary>
-        /// True是否输出最后一轮 False不输出直接掐断
-        /// </summary>
-        public bool StopBeforeNext { get; set; } = false;
     }
     /// <summary>
     /// Tool调用结果

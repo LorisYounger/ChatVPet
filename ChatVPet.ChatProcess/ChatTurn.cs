@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ChatVPet.ChatProcess;
 
 public sealed record ChatMessage(string Role, string Content, bool FromHost = false);
@@ -39,6 +37,8 @@ public partial class ChatTurn
     public string Observation { get; set; } = "";
     public string Source { get; set; } = "";
     public string HostEvents { get; set; } = "";
+    public string DirectPluginId { get; set; } = "";
+    public bool HasAttachedImage { get; set; }
     public string InitialInput { get; set; } = "";
     public string TrainingInitialInput { get; set; } = "";
     public List<ResultExchange> Results { get; set; } = [];
@@ -55,23 +55,11 @@ public partial class ChatTurn
     public IEnumerable<string> GetWrittenFiles()
     {
         return Receipts.Where(r => r.Tool == "write_file" && r.Status == "applied")
-            .Select(r => r.WrittenFile ?? PreviousWritePath(r.Facts))
+            .Select(r => r.WrittenFile)
             .OfType<string>().Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase);
-
-        // Earlier hosts only saved the final absolute path in the successful write receipt.
-        static string? PreviousWritePath(string facts)
-        {
-            const string prefix = "已写入 ", suffix = " 个字符）。";
-            int countStart = facts.LastIndexOf('（');
-            if (!facts.StartsWith(prefix, StringComparison.Ordinal) || !facts.EndsWith(suffix, StringComparison.Ordinal)
-                || countStart <= prefix.Length || countStart >= facts.Length - suffix.Length
-                || !int.TryParse(facts.AsSpan(countStart + 1, facts.Length - suffix.Length - countStart - 1),
-                    NumberStyles.None, CultureInfo.InvariantCulture, out _)) return null;
-            return facts[prefix.Length..countStart];
-        }
     }
     [Newtonsoft.Json.JsonIgnore]
-    public bool PendingReply => OperationsFinished && !QuitCompleted && (Initial.NeedsResult || Initial.Has("quit"))
+    public bool PendingReply => OperationsFinished && !QuitCompleted && (DirectPluginId.Length > 0 || Initial.NeedsResult || Initial.Has("quit"))
         && PresentedRevision != ReceiptRevision;
 
     internal long LastSequence => Results.LastOrDefault(r => r.Reply.Length > 0)?.Sequence ?? Sequence;
@@ -83,14 +71,18 @@ public partial class ChatTurn
     {
         if (result.TrainingInput.Length > 0) return result.TrainingInput;
         if (ResultReference.Length > 0)
-            return ChatProtocol.UserMessage(Original, State, initial: Initial.Body, receipt: ResultReference, language: Language);
+            return ChatProtocol.UserMessage(Original, State, observation: DirectPluginId.Length > 0 ? Observation : "",
+                initial: Initial.Body, receipt: ResultReference, language: Language);
         return result.Input.Length > 800 ? result.Input[..800] + "…" : result.Input;
     }
 
     internal IEnumerable<(long Order, ChatMessage Message)> OrderedMessages(bool compactHistory = false)
     {
-        yield return (Sequence, new("user", compactHistory ? HistoryInitialInput() : InitialInput));
-        yield return (Sequence, new("assistant", Initial.Raw));
+        if (DirectPluginId.Length == 0 || Initial.Raw.Length > 0)
+        {
+            yield return (Sequence, new("user", compactHistory ? HistoryInitialInput() : InitialInput));
+            yield return (Sequence, new("assistant", Initial.Raw));
+        }
         foreach (var result in Results.Where(x => x.Reply.Length > 0))
         {
             yield return (result.Sequence, new("user", compactHistory ? HistoryResultInput(result) : result.Input, FromHost: true));
@@ -122,6 +114,7 @@ public class HostReceipt
     public string Facts { get; set; } = "";
     public List<string> DisplayedItems { get; set; } = [];
     public bool IsTerminal => Status != "unknown";
+    internal bool IsInternalStep => StepId is "recall" or "finish" or "operation-unavailable" or "operation-error" or "operation-empty" or "operation-limit";
     public string ToContext(string? language = null) =>
         $"{Tool}: {ChatProtocol.ReceiptStatusLabel(Status, language)}; {Facts}";
 }

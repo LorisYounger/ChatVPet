@@ -57,8 +57,6 @@ internal static class FeedbackExport
             string playerId = Path.GetFileName(Path.GetDirectoryName(path)!) ?? "";
             var doc = JObject.Parse(File.ReadAllText(path));
             var dialogues = doc.GetValue("dialogues", StringComparison.OrdinalIgnoreCase)?.ToObject<List<Dialogue>>() ?? [];
-            var summaries = doc.GetValue("summaries", StringComparison.OrdinalIgnoreCase)?.ToObject<List<ConversationSummary>>() ?? [];
-            bool? summaryAllowed = summaries.LastOrDefault()?.Allow;
 
             foreach (var d in dialogues)
             {
@@ -80,7 +78,7 @@ internal static class FeedbackExport
 
                 foreach (var (revision, originalReply) in stages)
                 {
-                    var prefix = t.TrainingPrefix(revision, out _, out string omission, dialogues, summaryAllowed);
+                    var prefix = t.TrainingPrefix(revision, out _, out string omission);
                     if (prefix == null)
                     {
                         CountSkip(string.IsNullOrEmpty(omission) ? "未授权" : omission);

@@ -1,30 +1,49 @@
 using LinePutScript.Localization.WPF;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ChatVPet.ChatProcess;
+using Microsoft.CognitiveServices.Speech;
+using Panuon.WPF.UI;
 using VPet_Simulator.Core;
 using VPet_Simulator.Windows.Interface;
-using Panuon.WPF.UI;
-using System.Windows.Input;
-using ChatVPet.ChatProcess;
 using static VPet_Simulator.Core.GraphInfo;
-using System.Threading;
-using Microsoft.CognitiveServices.Speech;
-using LinePutScript;
 
 namespace VPet.Plugin.ChatVPet
 {
     public class CVPTTalkAPI : TalkBox
     {
+        private sealed class ModeOption
+        {
+            public string PluginId { get; set; } = "";
+            public string Label { get; set; } = "";
+            public override string ToString() => Label;
+        }
+
         public Button btnvoice;
         private WrittenFileLinks? fileLinks;
+        private readonly ComboBox cbMode = new() { MinWidth = 76, Height = 24, FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center };
+        private readonly Border imagePreviewHost;
+        private readonly Image imagePreview;
+        private readonly TextBlock imagePreviewLabel;
         private readonly TextBlock displayedOptions = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5) };
-        private readonly Button retryReply = new() { Content = "重试结果回复", Margin = new Thickness(5), IsEnabled = false };
+        private readonly ScrollViewer optionsHost;
+        private readonly Button retryReply = new() { Content = "重试结果回复", Margin = new Thickness(0, 4, 0, 0), IsEnabled = false, Visibility = Visibility.Collapsed };
+        private byte[]? pendingImage;
+        private string selectedPluginId = "";
+        private VPetChatProcess? lastRefreshedProcess;
+        private int lastDialogueCount = -1;
+        private int lastTurnRevision = -1;
+        private bool lastTurnPending;
+
         public CVPTTalkAPI(CVPPlugin mainPlugin) : base(mainPlugin)
         {
             Plugin = mainPlugin;
@@ -50,36 +69,114 @@ namespace VPet.Plugin.ChatVPet
             ButtonHelper.SetCornerRadius(btnvoice, new CornerRadius(4));
             Grid.SetColumn(btnvoice, 3);
             MainGrid.Children.Add(btnvoice);
-            MainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var imageButton = new Button { Content = "图片", Margin = new Thickness(5), ToolTip = "附上图片一起发送" };
-            Grid.SetColumn(imageButton, MainGrid.ColumnDefinitions.Count - 1);
-            MainGrid.Children.Add(imageButton);
-            imageButton.Click += async (_, _) =>
+
+            PublicGrid.Margin = new Thickness(0, 3, 0, 1);
+            PublicGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            PublicGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            PublicGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            PublicGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var actionBar = new DockPanel { LastChildFill = false };
+            ApplyModeSelectorBaseStyle();
+            cbMode.Margin = new Thickness(0, 0, 6, 0);
+            cbMode.ToolTip = "选择默认聊天或直通指定插件".Translate();
+            cbMode.DropDownOpened += (_, _) => Plugin.MW.Main.ToolBar?.CloseTimer?.Stop();
+            cbMode.SelectionChanged += (_, _) =>
             {
-                var picker = new Microsoft.Win32.OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg" };
-                if (picker.ShowDialog() != true) return;
-                string text = string.IsNullOrWhiteSpace(tbTalk.Text) ? "看看这张图片。" : tbTalk.Text;
-                await Task.Run(() => RespondWithImage(text, System.IO.File.ReadAllBytes(picker.FileName)));
+                selectedPluginId = (cbMode.SelectedItem as ModeOption)?.PluginId ?? "";
+                UpdateModeSelectorStyle();
+                TextBoxHelper.SetWatermark(tbTalk, selectedPluginId.Length > 0
+                    ? $"直通 {((ModeOption)cbMode.SelectedItem).Label}..."
+                    : "和桌宠说".Translate());
             };
-            MainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            MainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var options = new ScrollViewer { Content = displayedOptions, MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            Grid.SetRow(options, 1);
-            Grid.SetColumnSpan(options, MainGrid.ColumnDefinitions.Count);
-            MainGrid.Children.Add(options);
-            MainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(retryReply, 2);
-            Grid.SetColumnSpan(retryReply, MainGrid.ColumnDefinitions.Count);
-            MainGrid.Children.Add(retryReply);
+            actionBar.Children.Add(cbMode);
+
+            var captureBtn = CreateActionBarButton(
+                "框选画面".Translate(),
+                "框选屏幕区域附带发送".Translate(),
+                new Thickness(0, 0, 6, 0));
+            captureBtn.Click += (_, _) => CapturePendingRegion();
+            actionBar.Children.Add(captureBtn);
+
+            var imageButton = CreateActionBarButton(
+                "图片".Translate(),
+                "选择图片附带发送（也支持 Ctrl+V 粘贴）".Translate(),
+                new Thickness(0));
+            imageButton.Click += (_, _) =>
+            {
+                var picker = new Microsoft.Win32.OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
+                if (picker.ShowDialog() != true) return;
+                SetPendingImage(File.ReadAllBytes(picker.FileName), "已附加图片，发送时一并上传".Translate());
+            };
+            actionBar.Children.Add(imageButton);
+            Grid.SetRow(actionBar, 0);
+            PublicGrid.Children.Add(actionBar);
+
+            imagePreview = new Image
+            {
+                MaxHeight = 56,
+                MaxWidth = 120,
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            var removeImgBtn = CreateActionBarButton("移除".Translate(), null, new Thickness(0));
+            removeImgBtn.Padding = new Thickness(8, 0, 8, 0);
+            removeImgBtn.Click += (_, _) => ClearPendingImage();
+            var previewRow = new DockPanel();
+            DockPanel.SetDock(removeImgBtn, Dock.Right);
+            previewRow.Children.Add(removeImgBtn);
+            var previewLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            previewLeft.Children.Add(imagePreview);
+            imagePreviewLabel = new TextBlock
+            {
+                Text = "已附加图片，发送时一并上传".Translate(),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = 0.85
+            };
+            previewLeft.Children.Add(imagePreviewLabel);
+            previewRow.Children.Add(previewLeft);
+            imagePreviewHost = new Border
+            {
+                Background = Function.ResourcesBrush(Function.BrushType.SecondaryLighter),
+                BorderBrush = Function.ResourcesBrush(Function.BrushType.SecondaryDark),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(0, 4, 0, 0),
+                Visibility = Visibility.Collapsed,
+                Child = previewRow
+            };
+            Grid.SetRow(imagePreviewHost, 1);
+            PublicGrid.Children.Add(imagePreviewHost);
+
+            optionsHost = new ScrollViewer
+            {
+                Content = displayedOptions,
+                MaxHeight = 160,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Visibility = Visibility.Collapsed
+            };
+            Grid.SetRow(optionsHost, 2);
+            PublicGrid.Children.Add(optionsHost);
+
+            Grid.SetRow(retryReply, 3);
+            PublicGrid.Children.Add(retryReply);
             retryReply.Click += async (_, _) =>
             {
                 var turn = Plugin.VPetChatProcess.Dialogues.Select(x => x.Turn)
                     .LastOrDefault(x => x?.PendingReply == true);
                 if (turn != null) await RetryTurn(turn.TurnId);
             };
+
+            tbTalk.PreviewKeyDown += TbTalk_PreviewKeyDown;
+            DataObject.AddPastingHandler(tbTalk, TbTalk_Pasting);
+            RefreshPlugins();
+
             IsVisibleChanged += async (_, _) =>
             {
                 if (!IsVisible || !IsEnabled) return;
+                RefreshPlugins();
                 try
                 {
                     await Plugin.Ready;
@@ -90,11 +187,244 @@ namespace VPet.Plugin.ChatVPet
             };
         }
 
+        private static Button CreateActionBarButton(string content, string? tooltip, Thickness margin)
+        {
+            var btn = new Button
+            {
+                Content = content,
+                Height = 24,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = margin,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.Hand,
+                ToolTip = tooltip,
+                Foreground = Function.ResourcesBrush(Function.BrushType.PrimaryText),
+                Background = Function.ResourcesBrush(Function.BrushType.SecondaryLight),
+                BorderBrush = Function.ResourcesBrush(Function.BrushType.DARKPrimary),
+                BorderThickness = new Thickness(1.5)
+            };
+            ButtonHelper.SetCornerRadius(btn, new CornerRadius(5));
+            ButtonHelper.SetHoverBackground(btn, Function.ResourcesBrush(Function.BrushType.Secondary));
+            ButtonHelper.SetHoverForeground(btn, Function.ResourcesBrush(Function.BrushType.PrimaryText));
+            return btn;
+        }
+
+        private void ApplyModeSelectorBaseStyle()
+        {
+            if (Application.Current?.TryFindResource("StandardComboBoxStyle") is Style style)
+                cbMode.Style = style;
+            cbMode.Height = 24;
+            cbMode.MinWidth = 76;
+            cbMode.FontSize = 12;
+            cbMode.FontWeight = FontWeights.SemiBold;
+            cbMode.Cursor = Cursors.Hand;
+            cbMode.Padding = new Thickness(8, 0, 18, 0);
+            cbMode.VerticalAlignment = VerticalAlignment.Center;
+            cbMode.VerticalContentAlignment = VerticalAlignment.Center;
+            cbMode.BorderThickness = new Thickness(1.5);
+            ComboBoxHelper.SetCornerRadius(cbMode, new CornerRadius(5));
+            ComboBoxHelper.SetFocusedBorderBrush(cbMode, Function.ResourcesBrush(Function.BrushType.DARKPrimaryDarker));
+            ComboBoxHelper.SetItemsHeight(cbMode, 26);
+            ComboBoxHelper.SetItemsPadding(cbMode, new Thickness(10, 0, 10, 0));
+            ComboBoxHelper.SetItemsCornerRadius(cbMode, new CornerRadius(4));
+            DropDownHelper.SetMinHeight(cbMode, 0);
+            DropDownHelper.SetMaxHeight(cbMode, 220);
+            DropDownHelper.SetCornerRadius(cbMode, new CornerRadius(5));
+            VirtualizingPanel.SetScrollUnit(cbMode, ScrollUnit.Item);
+            ScrollViewer.SetCanContentScroll(cbMode, false);
+            UpdateModeSelectorStyle();
+        }
+
+        private void UpdateModeSelectorStyle()
+        {
+            bool direct = selectedPluginId.Length > 0;
+            cbMode.Foreground = Function.ResourcesBrush(Function.BrushType.PrimaryText);
+            cbMode.Background = Function.ResourcesBrush(direct ? Function.BrushType.Primary : Function.BrushType.SecondaryLight);
+            cbMode.BorderBrush = Function.ResourcesBrush(direct ? Function.BrushType.DARKPrimaryDarker : Function.BrushType.DARKPrimary);
+            ComboBoxHelper.SetHoverBackground(cbMode, Function.ResourcesBrush(direct ? Function.BrushType.PrimaryDark : Function.BrushType.Secondary));
+            ComboBoxHelper.SetHoverBorderBrush(cbMode, Function.ResourcesBrush(direct ? Function.BrushType.DARKPrimaryDarker : Function.BrushType.DARKPrimaryDark));
+        }
+
+        public void RefreshPlugins()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.InvokeAsync(RefreshPlugins);
+                return;
+            }
+            string current = selectedPluginId;
+            cbMode.Items.Clear();
+            cbMode.Items.Add(new ModeOption { PluginId = "", Label = "聊天".Translate() });
+            foreach (var plugin in ChatPluginHost.Discover(Plugin.MW))
+                cbMode.Items.Add(new ModeOption { PluginId = plugin.PluginId, Label = plugin.DisplayName });
+            int index = 0;
+            for (int i = 1; i < cbMode.Items.Count; i++)
+            {
+                if (cbMode.Items[i] is ModeOption opt && string.Equals(opt.PluginId, current, StringComparison.OrdinalIgnoreCase))
+                {
+                    index = i;
+                    break;
+                }
+            }
+            cbMode.SelectedIndex = index;
+        }
+
+        private void SetPendingImage(byte[] imageBytes, string label)
+        {
+            pendingImage = imageBytes;
+            using var ms = new MemoryStream(imageBytes);
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = ms;
+            bmp.EndInit();
+            bmp.Freeze();
+            imagePreview.Source = bmp;
+            imagePreviewLabel.Text = label;
+            imagePreviewHost.Visibility = Visibility.Visible;
+            Plugin.MW.Main.ToolBar?.CloseTimer?.Stop();
+            if (string.IsNullOrWhiteSpace(tbTalk.Text))
+            {
+                tbTalk.Text = selectedPluginId.Length > 0 ? "整理这张图片".Translate() : "看看这张图片".Translate();
+                tbTalk.SelectAll();
+            }
+            else
+            {
+                tbTalk.CaretIndex = tbTalk.Text.Length;
+            }
+            tbTalk.Focus();
+        }
+
+        private void ClearPendingImage()
+        {
+            pendingImage = null;
+            imagePreview.Source = null;
+            imagePreviewHost.Visibility = Visibility.Collapsed;
+            var toolBar = Plugin.MW.Main.ToolBar;
+            if (toolBar != null && string.IsNullOrEmpty(tbTalk.Text) && !toolBar.IsMouseOver)
+                toolBar.CloseTimer?.Start();
+        }
+
+        private void TbTalk_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
+                && TryAttachClipboardImage())
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void TbTalk_Pasting(object sender, DataObjectPastingEventArgs e)
+        {
+            if (TryAttachClipboardImage())
+            {
+                e.CancelCommand();
+                e.Handled = true;
+            }
+        }
+
+        private bool TryAttachClipboardImage()
+        {
+            try
+            {
+                byte[]? png = ReadClipboardImagePng();
+                if (png == null || png.Length == 0) return false;
+                SetPendingImage(png, "已附加剪贴板图片，发送时一并上传".Translate());
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static byte[]? ReadClipboardImagePng()
+        {
+            if (System.Windows.Forms.Clipboard.ContainsImage())
+            {
+                using var drawingImage = System.Windows.Forms.Clipboard.GetImage();
+                if (drawingImage != null)
+                {
+                    using var ms = new MemoryStream();
+                    drawingImage.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    return ms.ToArray();
+                }
+            }
+            if (Clipboard.ContainsImage())
+            {
+                var source = Clipboard.GetImage();
+                if (source != null)
+                {
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(source));
+                    using var ms = new MemoryStream();
+                    encoder.Save(ms);
+                    return ms.ToArray();
+                }
+            }
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList();
+                if (files != null && files.Count == 1)
+                {
+                    string? path = files[0];
+                    string ext = Path.GetExtension(path)?.ToLowerInvariant() ?? "";
+                    if (ext is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" && File.Exists(path))
+                    {
+                        using var img = System.Drawing.Image.FromFile(path);
+                        using var ms = new MemoryStream();
+                        img.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        return ms.ToArray();
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void CapturePendingRegion()
+        {
+            var toolBar = Plugin.MW.Main.ToolBar;
+            toolBar?.CloseTimer?.Stop();
+            try
+            {
+                var png = RegionCaptureWindow.Capture();
+                if (png == null || png.Length == 0) return;
+                SetPendingImage(png, "已附加选区截图，发送时一并上传".Translate());
+            }
+            catch (Exception ex)
+            {
+                Plugin.MW.Main.LabelDisplayShow("ChatVPet: " + ex.Message);
+            }
+            finally
+            {
+                if (toolBar != null)
+                {
+                    toolBar.Visibility = Visibility.Visible;
+                    if (pendingImage != null || tbTalk.Text.Length > 0)
+                        toolBar.CloseTimer?.Stop();
+                }
+            }
+        }
+
+        private void SetDisplayedOptions(string text)
+        {
+            displayedOptions.Text = text;
+            optionsHost.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void SetRetryEnabled(bool enabled)
+        {
+            retryReply.IsEnabled = enabled;
+            retryReply.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         public async Task RetryTurn(string turnId)
         {
             if (!IsEnabled) return;
             IsEnabled = false;
-            retryReply.IsEnabled = false;
+            SetRetryEnabled(false);
             try
             {
                 await Plugin.Ready;
@@ -115,9 +445,21 @@ namespace VPet.Plugin.ChatVPet
             var process = Plugin.VPetChatProcess;
             var snapshot = await Task.Run(process.ReadMemories);
             if (!Plugin.IsCurrentProcess(process)) return;
+            int count = snapshot.History.Length;
+            int revSum = snapshot.History.Sum(x => x.Turn?.ReceiptRevision ?? 0);
+            bool anyPending = snapshot.History.Any(x => x.Turn?.PendingReply == true);
+            if (ReferenceEquals(process, lastRefreshedProcess)
+                && count == lastDialogueCount
+                && revSum == lastTurnRevision
+                && anyPending == lastTurnPending)
+                return;
+            lastRefreshedProcess = process;
+            lastDialogueCount = count;
+            lastTurnRevision = revSum;
+            lastTurnPending = anyPending;
             var turns = snapshot.History.Select(x => x.Turn).Where(x => x != null).ToList();
-            displayedOptions.Text = turns.SelectMany(x => x!.Receipts).LastOrDefault(x => x.DisplayedItems.Count > 0)?.Facts ?? "";
-            retryReply.IsEnabled = turns.Any(x => x!.PendingReply);
+            SetDisplayedOptions(turns.SelectMany(x => x!.Receipts).LastOrDefault(x => x.DisplayedItems.Count > 0)?.Facts ?? "");
+            SetRetryEnabled(anyPending);
         }
 
         private bool voiceHeld;
@@ -160,26 +502,45 @@ namespace VPet.Plugin.ChatVPet
         public override string APIName => "ChatVPetProcess";
         private Task<bool> lastSpeech = Task.FromResult(true);
         public bool LastSpeechCompleted => lastSpeech.IsCompletedSuccessfully && lastSpeech.Result;
-        public override void Responded(string content) => RespondWithImage(content, null);
+        public override void Responded(string content)
+        {
+            var image = Interlocked.Exchange(ref pendingImage, null);
+            if (image != null) _ = Dispatcher.InvokeAsync(ClearPendingImage);
+            RespondWithImage(content, image);
+        }
 
         public void RespondWithImage(string content, byte[]? image)
         {
-            if (string.IsNullOrWhiteSpace(content)) return;
-            Dispatcher.Invoke(() => IsEnabled = false);
+            if (string.IsNullOrWhiteSpace(content) && image == null) return;
+            var (directPluginId, cleanContent) = ChatPluginRouting.Resolve(
+                content, selectedPluginId, ChatPluginHost.Discover(Plugin.MW), image != null);
+            if (string.IsNullOrWhiteSpace(cleanContent)) return;
+            _ = Dispatcher.InvokeAsync(() => IsEnabled = false);
+            bool hasPendingReply = false;
             try
             {
                 Plugin.Ready.GetAwaiter().GetResult();
                 var previousProcess = Plugin.VPetChatProcess;
                 Plugin.EnsureSave();
                 var process = Plugin.VPetChatProcess;
-                if (!ReferenceEquals(previousProcess, process)) Dispatcher.Invoke(() => displayedOptions.Text = "");
-                Dispatcher.Invoke(() => retryReply.IsEnabled = false);
+                Plugin.SyncPlugins(process);
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (!ReferenceEquals(previousProcess, process)) SetDisplayedOptions("");
+                    SetRetryEnabled(false);
+                });
                 process.HostState = Plugin.SampleState();
-                process.SystemDescription = ChatProtocol.RenderSystem(Plugin.MW.Core.Save!.Name, Plugin.MW.Core.Save!.HostName, Plugin.OpenAIConfig!.UseChatVPetPrompt);
+                process.SystemDescription = Plugin.RenderSystemPrompt();
                 string observation = "";
                 if (image != null)
-                    observation = Plugin.ObserveAttachedImage(content, image);
-                process.Ask(content, observation, response => Present(process, response), new ProcessControl());
+                    observation = Plugin.ObserveAttachedImage(cleanContent, image);
+                Plugin.CurrentTurnImage = image;
+                try
+                {
+                    process.Ask(cleanContent, observation, response => Present(process, response), new ProcessControl(),
+                        directPluginId: directPluginId, hasAttachedImage: image != null);
+                }
+                finally { Plugin.CurrentTurnImage = null; }
                 _ = Task.Run(() =>
                 {
                     try { process.CompressHistory(); }
@@ -189,17 +550,22 @@ namespace VPet.Plugin.ChatVPet
             catch (Exception ex)
             {
                 Plugin.MW.Main.LabelDisplayShow("ChatVPet: " + ex.Message);
-                var turn = Plugin.VPetChatProcess.Dialogues.LastOrDefault()?.Turn;
-                if (turn?.PendingReply == true)
-                    Dispatcher.Invoke(() => retryReply.IsEnabled = true);
+                hasPendingReply = Plugin.VPetChatProcess.Dialogues.LastOrDefault()?.Turn?.PendingReply == true;
             }
-            finally { Dispatcher.Invoke(() => IsEnabled = true); }
+            finally
+            {
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (hasPendingReply) SetRetryEnabled(true);
+                    IsEnabled = true;
+                });
+            }
         }
 
         private void Present(VPetChatProcess process, ProcessResponse response)
         {
             if (!Plugin.IsCurrentProcess(process)) return;
-            if (response.DisplayedList != null) Dispatcher.Invoke(() => displayedOptions.Text = response.DisplayedList);
+            if (response.DisplayedList != null) Dispatcher.Invoke(() => SetDisplayedOptions(response.DisplayedList));
             if (string.IsNullOrEmpty(response.Reply))
             {
                 if (response.WrittenFiles.Length > 0) Dispatcher.Invoke(() =>

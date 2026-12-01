@@ -142,7 +142,7 @@ namespace ChatVPet.ChatProcess
             foreach (var knowledge in knowledgedb)
             {
                 if (KnowledgeDataBases.Find(x => x.KnowledgeData == knowledge) == null)
-                    KnowledgeDataBases.Add(new KnowledgeDataBase(knowledge, [], [], Localization));
+                    KnowledgeDataBases.Add(new KnowledgeDataBase(knowledge, [], []));
             }
         }
 
@@ -161,7 +161,7 @@ namespace ChatVPet.ChatProcess
 
         /// <summary>
         /// 根据向量与关键词混合相似度检索与 <paramref name="query"/> 相关的知识库、工具和对话历史，
-        /// 结果按评分升序排列（分数越低越相关），并过滤掉超出 <see cref="IInCheck.IgnoreValue"/> 阈值的条目。
+        /// 结果按评分升序排列（分数越低越相关），并过滤掉超出 <see cref="Iw2vSource.IgnoreValue"/> 阈值的条目。
         /// </summary>
         public QuerySimilarResult QuerySimilar(string query)
         {

@@ -1,0 +1,27 @@
+<pu:WindowX x:Class="VPet.Plugin.ChatVPet.TodoRecordpad.TodoImageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
+        xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
+        mc:Ignorable="d"
+        Title="{ll:Str 'TODO 附图'}"
+        Width="760" Height="560"
+        MinWidth="360" MinHeight="260"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner"
+        Style="{DynamicResource BaseWindowXStyle}"
+        Background="{DynamicResource PrimaryLighter}"
+        Foreground="{DynamicResource PrimaryText}">
+    <pu:WindowX.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </pu:WindowX.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8">
+        <Image x:Name="imgPreview" Stretch="Uniform" />
+    </ScrollViewer>
+</pu:WindowX>

@@ -37,7 +37,6 @@
                         <RowDefinition Height="40" />
                         <RowDefinition Height="40" />
                         <RowDefinition Height="40" />
-                        <RowDefinition />
                         <RowDefinition Height="40" />
                     </Grid.RowDefinitions>
                     <TextBlock Text="{ll:Str '如果不知道如何填写这些参数,请点击此处查看教程'}" Grid.ColumnSpan="3"
@@ -53,8 +52,7 @@
                             ToolTip="{ll:Str 'Embedding模型将文本转换为低维稠密向量，使ChatVPet能够通过向量空间中的距离或相似度度量来定位工具和消息。'}" />
                     <TextBlock Grid.Row="10" Text="Embedding Key" VerticalAlignment="Center" />
                     <TextBlock Grid.Row="11" Text="Embedding Model" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="12" Text="{ll:Str 提交内容}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="13" Text="{ll:Str Token显示}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="12" Text="{ll:Str Token显示}" VerticalAlignment="Center" />
                     <TextBox x:Name="tbAPIURL" Grid.Row="1" Grid.Column="2"
                             Style="{DynamicResource StandardTextBoxStyle}" FontSize="16"
                             pu:TextBoxHelper.Watermark="{ll:Str 'API 链接 一般为 api.openai.com/v1'}"
@@ -105,7 +103,7 @@
                             pu:TextBoxHelper.Watermark="Qwen/Qwen3-Embedding-0.6B"
                             ToolTip="{ll:Str 'Embedding 模型, 默认 Qwen/Qwen3-Embedding-0.6B'}" Margin="15,5,0,5"
                             Grid.ColumnSpan="2" />
-                    <pu:Switch x:Name="swShowToken" Grid.Row="13" Grid.Column="1" VerticalAlignment="Center"
+                    <pu:Switch x:Name="swShowToken" Grid.Row="12" Grid.Column="1" VerticalAlignment="Center"
                             Content="{ll:Str '在聊天记录中显示消耗的Token数量'}" Background="Transparent"
                             ToggleBrush="{DynamicResource PrimaryDark}" ToggleShadowColor="{x:Null}" ToggleSize="14"
                             BorderBrush="{DynamicResource PrimaryDark}" BoxHeight="18" BoxWidth="35"
@@ -121,7 +119,7 @@
                         <TextBox x:Name="tbToolUrl" Margin="0,4" />
                         <TextBlock Text="操作密钥" /><TextBox x:Name="tbToolKey" Margin="0,4" />
                         <TextBlock Text="操作模型 (看图需要支持视觉)" /><TextBox x:Name="tbToolModel" Margin="0,4" />
-                        <TextBlock Text="日记和前情提要由此模型整理，摘要输出上限为 8192 token。聊天模型只负责对白。" TextWrapping="Wrap" Margin="0,4" />
+                        <TextBlock Text="用于操作判断、看图与日记/前情提要整理（摘要上限 8192 Token）。" TextWrapping="Wrap" Margin="0,4" />
                         <CheckBox x:Name="cbRerank" Content="启用知识、记忆和工具重排" IsChecked="True" Margin="0,8" />
                         <TextBlock Text="重排完整 URL (专用 /rerank 评分接口)" /><TextBox x:Name="tbRerankUrl" Margin="0,4" />
                         <TextBlock Text="重排密钥" /><TextBox x:Name="tbRerankKey" Margin="0,4" />
@@ -130,7 +128,7 @@
                         <TextBlock Text="向量模型版本 (服务更新后修改)" /><TextBox x:Name="tbEmbeddingVersion" Margin="0,4" />
                         <TextBlock Text="重排模型版本 (服务更新后修改)" /><TextBox x:Name="tbRerankVersion" Margin="0,4" />
                         <TextBlock Text="查询编码指令" /><TextBox x:Name="tbEmbeddingInstruction" Text="Given a conversation, retrieve relevant knowledge, memories and game tools." Margin="0,4" />
-                        <TextBlock Text="向量和重排端点会收到本轮查询，以及用于检索的知识、玩家聊天、日记或工具描述。仅使用你填写的端点。" TextWrapping="Wrap" Margin="0,8" />
+                        <TextBlock Text="向量与重排仅请求你填写的端点，发送本轮查询及待检索的知识、记忆或工具描述。" TextWrapping="Wrap" Margin="0,8" />
                         <Button Content="测试已保存的向量与重排配置" Click="TestRetrieval_Click" />
                         <TextBlock x:Name="tbApiTestResult" TextWrapping="Wrap" Margin="0,4" />
                         <CheckBox x:Name="cbScreenshot" Content="允许按聊天请求截图并发送给视觉 API" Margin="0,8" />
@@ -220,7 +218,7 @@
                             pu:TextBoxHelper.InputLimit="Digit" pu:TextBoxHelper.Watermark="200+"
                             ToolTip="{ll:Str '允许最大输出花费Token数量'}" Margin="0,5,15,5" Grid.ColumnSpan="2" />
                     <TextBlock Grid.Row="8" Text="{ll:Str 最大回合}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="7" Text="Token 用量由实际输入、回复、工具调用与日记整理决定；字符预算不等同于 Token。" VerticalAlignment="Top"
+                    <TextBlock Grid.Row="7" Text="实际用量包含输入、回复、工具调用与日记整理；字符预算按字数计算，不等同于 Token。" VerticalAlignment="Top"
                             Grid.Column="4" Grid.ColumnSpan="1" TextWrapping="WrapWithOverflow" Grid.RowSpan="2"
                             Margin="0,20,0,0" />
                     <TextBlock Grid.Row="6" Text="{ll:Str '知识库越多越消耗Token'}" VerticalAlignment="Center" Grid.Column="4"
@@ -269,7 +267,7 @@
                             ToolTip="{ll:Str '每次对话后对未被命中的日记条目施加的权重衰减率（0.03=衰减3%）'}" pu:TextBoxHelper.Watermark="0-1"
                             Grid.ColumnSpan="2" />
                     <StackPanel Grid.Row="12" Grid.ColumnSpan="5">
-                        <TextBlock Text="相关记忆: 普通聊天最多5条，补查最多20条（历史与日记合计）。前情提要不占名额。" TextWrapping="Wrap" />
+                        <TextBlock Text="相关记忆: 普通聊天最多5条，补查按下方条数上限检索（历史与日记合计），前情提要不占名额。" TextWrapping="Wrap" />
                         <WrapPanel Margin="0,8">
                             <TextBlock Text="历史整理阈值（字符）" VerticalAlignment="Center" />
                             <TextBox x:Name="tbHistoryBudget" Width="90" Margin="8,0,16,0" />
@@ -278,9 +276,13 @@
                         </WrapPanel>
                         <WrapPanel Margin="0,0,0,8">
                             <TextBlock Text="单次请求上限（字符）" VerticalAlignment="Center" />
-                            <TextBox x:Name="tbRequestLimit" Width="90" Margin="8,0,0,0" />
+                            <TextBox x:Name="tbRequestLimit" Width="90" Margin="8,0,16,0" />
+                            <TextBlock Text="补查最多条数" VerticalAlignment="Center" />
+                            <TextBox x:Name="tbRecallMemoryLimit" Width="60" Margin="8,0,0,0"
+                                     pu:TextBoxHelper.InputLimit="Digit"
+                                     ToolTip="触发 [recall] 时最多检索的历史与日记条数（8-100）" />
                         </WrapPanel>
-                        <TextBlock Text="整理失败保留原文；请求超限时提示重试，不会静默丢弃对话。请按模型上下文容量调整。" TextWrapping="Wrap" />
+                        <TextBlock Text="请按模型上下文容量调整；整理失败或超限时保留原记录。" TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
                 </ScrollViewer>
@@ -291,12 +293,12 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{ll:Str '在此处添加你的自定义知识库,一行一条\&#13;知识库内容并不会直接添加进聊天,而是根据算法智能判断,以节省判断.'}"
+                    <TextBlock Text="每行一条，对话时按相关性自动检索带入。"
                             TextWrapping="WrapWithOverflow" />
                     <TextBox x:Name="tbKnow" Style="{DynamicResource StandardTextBoxStyle}" AcceptsReturn="True"
                             TextWrapping="WrapWithOverflow" MaxHeight="500" VerticalScrollBarVisibility="Auto"
                             HorizontalScrollBarVisibility="Auto" Margin="5" MinHeight="60" Height="Auto"
-                            pu:TextBoxHelper.Watermark="{ll:Str '在此处添加你的自定义知识库,一行一条\&#13;知识库内容并不会直接添加进聊天,而是根据算法智能判断,以节省判断.'}"
+                            pu:TextBoxHelper.Watermark="每行一条，对话时按相关性自动检索带入。"
                             Grid.Row="1" />
                 </Grid>
             </TabItem>

@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <Compile Include="..\VPet.Plugin.ChatVPet\OpenAIChatConfig.cs" Link="OpenAIChatConfig.cs" />
+    <Compile Include="..\VPet.Plugin.ChatVPet.TodoRecordpad\TodoStore.cs" Link="TodoStore.cs" />
     <None Update="Fixtures\vision.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -57,23 +57,26 @@ public sealed class ModelApiClient : IDisposable
 
     private JObject Post(string path, object body) => Send(HttpMethod.Post, path, body);
 
+    private static void ApplyReasoningEffort(JObject body, string? reasoningEffort)
+    {
+        if (string.IsNullOrWhiteSpace(reasoningEffort)) return;
+        string effort = reasoningEffort.Trim().ToLowerInvariant();
+        if (effort is "none" or "disabled" or "off")
+            body["thinking"] = new JObject { ["type"] = "disabled" };
+        else if (effort is "low" or "medium" or "high")
+        {
+            body["thinking"] = new JObject { ["type"] = "enabled" };
+            body["reasoning_effort"] = effort;
+        }
+    }
+
     public VPetChatProcess.AIAPIAskResult Chat(string system, IReadOnlyList<ChatMessage> messages, List<ToolUse> tools,
         double temperature = 1, int maxTokens = 8192, int? seed = null, string? reasoningEffort = null)
     {
         var wire = messages.Prepend(new ChatMessage("system", system)).Select(m => new { role = m.Role, content = m.Content });
         var body = new JObject { ["model"] = model, ["messages"] = JArray.FromObject(wire), ["temperature"] = temperature, ["max_tokens"] = maxTokens };
         if (seed.HasValue) body["seed"] = seed.Value;
-        if (!string.IsNullOrWhiteSpace(reasoningEffort))
-        {
-            string effort = reasoningEffort.Trim().ToLowerInvariant();
-            if (effort is "none" or "disabled" or "off")
-                body["thinking"] = new JObject { ["type"] = "disabled" };
-            else if (effort is "low" or "medium" or "high")
-            {
-                body["thinking"] = new JObject { ["type"] = "enabled" };
-                body["reasoning_effort"] = effort;
-            }
-        }
+        ApplyReasoningEffort(body, reasoningEffort);
         if (tools.Count > 0)
             body["tools"] = JArray.FromObject(tools.Select(x => new { type = "function", function = new { name = x.Code, description = x.Descriptive, parameters = x.Parameters } }));
         var response = Post("/chat/completions", body);
@@ -159,17 +162,7 @@ public sealed class ModelApiClient : IDisposable
                     new { type = "image_url", image_url = new { url = $"data:{mediaType};base64,{Convert.ToBase64String(image)}" } } } }
             })
         };
-        if (!string.IsNullOrWhiteSpace(reasoningEffort))
-        {
-            string effort = reasoningEffort.Trim().ToLowerInvariant();
-            if (effort is "none" or "disabled" or "off")
-                body["thinking"] = new JObject { ["type"] = "disabled" };
-            else if (effort is "low" or "medium" or "high")
-            {
-                body["thinking"] = new JObject { ["type"] = "enabled" };
-                body["reasoning_effort"] = effort;
-            }
-        }
+        ApplyReasoningEffort(body, reasoningEffort);
         var response = Post("/chat/completions", body);
         var choice = response["choices"]?[0];
         string? finishReason = choice?["finish_reason"]?.Value<string>();

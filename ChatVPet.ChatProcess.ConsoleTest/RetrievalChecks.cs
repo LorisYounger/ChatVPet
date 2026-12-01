@@ -16,11 +16,11 @@ internal static class RetrievalChecks
         }
 
         var process = new VPetChatProcess();
-        var knowledge = new KnowledgeDataBase("balance", ["balance"], ["money left"], process.Localization);
-        var tool = new ToolUse("balance", "read balance", ["money"], ["money left"], [], process.Localization);
+        var knowledge = new KnowledgeDataBase("balance", ["balance"], ["money left"]);
+        var tool = new ToolUse("balance", "read balance", ["money"], ["money left"], []);
         Check(knowledge.EmbeddingTexts.SequenceEqual(["money left", "balance"]), "Knowledge retrieval examples");
         Check(tool.EmbeddingTexts.Contains("money left"), "Tool retrieval examples");
-        var plainKnowledge = new KnowledgeDataBase("balance", [], [], process.Localization);
+        var plainKnowledge = new KnowledgeDataBase("balance", [], []);
         Check(W2VEngine.ComputeKeywordSimilarity("balance", plainKnowledge.KeyWords, process.Localization) > 0.99f,
             "Knowledge text remains searchable without explicit keywords or vectors");
         var restored = JsonConvert.DeserializeObject<KnowledgeDataBase>(JsonConvert.SerializeObject(knowledge))!;
@@ -43,7 +43,7 @@ internal static class RetrievalChecks
         int cachedCalls = embeddingCalls;
         process.Retrieval.Score("balance", [knowledge]);
         Check(embeddingCalls == cachedCalls, "Cached vectors are reused");
-        process.ClearRetrievalCache();
+        process.Retrieval.Clear();
         process.Retrieval.Score("balance", [knowledge]);
         Check(embeddingCalls > cachedCalls, "Cleared vectors are rebuilt");
 
@@ -54,15 +54,15 @@ internal static class RetrievalChecks
         Check(W2VEngine.ComputeCosineSimilarity([1, 0], [-1, 0]) == 0,
             "Opposite vectors stay within the score range");
 
-        process.KnowledgeDataBases.Add(new KnowledgeDataBase("unrelated", ["rain"], [], process.Localization));
+        process.KnowledgeDataBases.Add(new KnowledgeDataBase("unrelated", ["rain"], []));
         process.KnowledgeDataBases.Add(knowledge);
-        process.KnowledgeDataBases.Add(new KnowledgeDataBase("partial", ["balance", "other"], [], process.Localization, 0.5));
+        process.KnowledgeDataBases.Add(new KnowledgeDataBase("partial", ["balance", "other"], [], 0.5));
         process.Tools.Add(tool);
-        var dialogue = new Dialogue("balance", "balance", process.Localization);
+        var dialogue = new Dialogue("balance", "balance");
         process.Dialogues.Add(dialogue);
         // Exercise keyword-only scoring without a network service.
         process.AIAPIEmbeddingFunction = null;
-        process.ClearRetrievalCache();
+        process.Retrieval.Clear();
         var result = process.QuerySimilar("balance");
         Check(result.Knowledges.Count == 2 && ReferenceEquals(result.Knowledges[0].Item, knowledge)
             && result.Knowledges[0].Score < result.Knowledges[1].Score,

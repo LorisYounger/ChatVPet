@@ -35,7 +35,7 @@ public partial class CVPPlugin
         if (rerankApi != null) rerankApi.Trace = trace => TraceApi?.Invoke("rerank", trace);
         if (searchApi != null) searchApi.Trace = trace => TraceApi?.Invoke("search", trace);
         var process = VPetChatProcess;
-        process.SystemDescription = ChatProtocol.RenderSystem(MW.Core.Save!.Name, MW.Core.Save!.HostName, config.UseChatVPetPrompt);
+        process.SystemDescription = RenderSystemPrompt(config.UseChatVPetPrompt);
         process.AIAPIAskFunction = OpenAIAsk;
         process.ToolAPIAskFunction = toolApi == null ? null : (system, messages, tools) =>
         {
@@ -65,17 +65,18 @@ public partial class CVPPlugin
         process.Retrieval.EmbeddingIdentity = config.EmbeddingApiUrl + "|" + config.EmbeddingModel + "|" + config.EmbeddingVersion;
         process.Retrieval.RerankIdentity = config.RerankApiUrl + "|" + config.RerankModel + "|" + config.RerankVersion;
         process.Retrieval.QueryInstruction = config.EmbeddingInstruction;
-        process.ClearRetrievalCache();
+        process.Retrieval.Clear();
         process.MaxHistoryCount = MaxHistoryCount;
         process.MaxKnowledgeCount = MaxKnowledgeCount;
-        process.MaxToolCount = MaxToolCount;
+        process.MaxToolCount = Math.Max(1, MaxToolCount);
         process.MaxToolRecallCount = MaxRecallCount;
         process.MaxHistoryBeforeCompress = MaxHistoryBeforeCompress;
-        process.DiaryKeepRecentCount = DiaryKeepRecentCount;
+        process.DiaryKeepRecentCount = Math.Max(1, DiaryKeepRecentCount);
         process.DiaryDecayRate = DiaryDecayRate;
         process.HistoryCharacterBudget = HistoryCharacterBudget;
         process.SummaryCharacterLimit = SummaryCharacterLimit;
         process.RequestCharacterLimit = RequestCharacterLimit;
+        process.RecallMemoryLimit = Math.Clamp(RecallMemoryLimit, (int)Math.Ceiling(process.MemoryLimit * 1.5), 100);
     }
 
     public VPetChatProcess.AIAPIAskResult OpenAIAsk(string system, IReadOnlyList<ChatMessage> messages, List<ToolUse> tools)

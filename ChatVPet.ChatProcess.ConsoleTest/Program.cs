@@ -15,12 +15,18 @@ internal static class Program
             FeedbackExport.Run(args[1], args[2], args.Skip(3));
             return;
         }
+        if (args.Contains("--plugin-test"))
+        {
+            PluginChecks.Run();
+            return;
+        }
         if (args.Contains("--self-test"))
         {
             RetrievalChecks.Run();
             TurnChecks.Run();
             CacheChecks.Run();
             CompletionChecks.Run();
+            PluginChecks.Run();
             return;
         }
         if (args.Length < 2 || args[0] is not ("--chat" or "--live-test" or "--context-test"))
@@ -44,7 +50,7 @@ internal static class Program
         process.Retrieval.QueryInstruction = config.EmbeddingInstruction;
         double balance = 10, price = 8;
         int inventory = 0;
-        process.Tools.Add(new ToolUse("price", "查询面包当前售价和余额", ["钱", "买", "面包", "价格"], [], [], process.Localization)
+        process.Tools.Add(new ToolUse("price", "查询面包当前售价和余额", ["钱", "买", "面包", "价格"], [], [])
         { ReadOnly = true, Execute = (_, _) => new() { Status = "observed", Facts = $"(模拟) 面包 (id:bread), 价格:{price}, 余额:{balance}", DisplayedItems = ["bread"] } });
         process.Tools.Add(new ToolUse("buy_item", "按玩家本轮明确要求立即购买商品入包（不自动食用）；执行前宿主复核数量、现价、余额与全部预算条件。", ["买", "购买", "面包", "预算"], [],
             [new() { Name = "target", Description = "目录中的准确商品 id", IsRequired = true },
@@ -54,7 +60,7 @@ internal static class Program
              new() { Name = "max_unit", Type = "number", Description = "允许的最高单价；无限制时省略" },
              new() { Name = "min_remaining", Type = "number", Description = "购买后至少保留的余额；无限制时省略" },
              new() { Name = "exclusive_total", Type = "boolean", Description = "合计须严格低于 max_total 时传 true" },
-             new() { Name = "exclusive_unit", Type = "boolean", Description = "单价须严格低于 max_unit 时传 true" }], process.Localization)
+             new() { Name = "exclusive_unit", Type = "boolean", Description = "单价须严格低于 max_unit 时传 true" }])
         {
             Execute = (turn, arguments) =>
             {
@@ -110,7 +116,7 @@ internal static class Program
                 if (input == "/stats")
                 {
                     var stats = process.Retrieval;
-                    Console.WriteLine($"Embedding请求:{stats.EmbeddingRequests}, 重排请求:{stats.RerankRequests}, 重排候选:{stats.RerankCandidates}, 命中:{stats.CacheHits}, 未命中:{stats.CacheMisses}, P95:{stats.P95Milliseconds:F1}ms");
+                    Console.WriteLine($"Embedding请求:{stats.EmbeddingRequests}, 重排请求:{stats.RerankRequests}, 重排候选:{stats.RerankCandidates}, 命中:{stats.CacheHits}, 未命中:{stats.CacheMisses}");
                     continue;
                 }
                 process.HostState = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

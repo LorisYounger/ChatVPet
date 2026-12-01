@@ -4,6 +4,10 @@ public partial class VPetChatProcess
 {
     public static bool GameToolAllowed(ChatTurn turn, ToolUse tool)
     {
+        if (!string.IsNullOrEmpty(turn.DirectPluginId))
+            return string.Equals(tool.PluginId, turn.DirectPluginId, StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(tool.PluginId))
+            return tool.AllowNaturalRecall && (turn.Initial.Has("delegate") || turn.Initial.Unknown.Count > 0);
         if (tool.Code is "read_file" or "write_file") return turn.Initial.Has("delegate");
         if (tool.Code == "adjust_state") return turn.Initial.Has("mood") || turn.Initial.Has("affinity");
         if (tool.Code == "play_animation") return turn.Initial.Has("animation");
@@ -86,8 +90,7 @@ public partial class VPetChatProcess
                  "錢", "餘額", "金幣", "體力", "飽腹", "等級", "目前活動", "狀態",
                  "money", "balance", "coins", "strength", "stamina", "energy", "mood", "feeling", "food", "hunger", "drink", "thirst", "level", "activity", "inventory", "status"],
                 MultilingualEmbeddings(readStateHans, readStateHant, readStateEn),
-                [new ToolUse.Arg { Name = "field", Description = "money/strength/feeling/food/drink/level/activity/inventory", IsRequired = true }],
-                Localization) { ReadOnly = true },
+                [new ToolUse.Arg { Name = "field", Description = "money/strength/feeling/food/drink/level/activity/inventory", IsRequired = true }]) { ReadOnly = true },
 
             new ToolUse("list_items",
                 PickLang(listItemsHans, listItemsHant, listItemsEn),
@@ -95,8 +98,7 @@ public partial class VPetChatProcess
                  "飲料", "麵包", "藥品", "禮物", "價格", "多少錢", "夠買", "買",
                  "shop", "store", "catalog", "list", "item", "food", "drink", "snack", "cake", "coffee", "medicine", "gift", "price", "cost", "afford"],
                 MultilingualEmbeddings(listItemsHans, listItemsHant, listItemsEn),
-                [new ToolUse.Arg { Name = "search", Description = PickLang("商品名、分类或描述关键词；空字符串按相关性返回推荐商品", "商品名、分類或描述關鍵詞；空字串依相關性回傳推薦商品", "Item name, category, or description keyword; empty returns relevant items") }],
-                Localization) { ReadOnly = true },
+                [new ToolUse.Arg { Name = "search", Description = PickLang("商品名、分类或描述关键词；空字符串按相关性返回推荐商品", "商品名、分類或描述關鍵詞；空字串依相關性回傳推薦商品", "Item name, category, or description keyword; empty returns relevant items") }]) { ReadOnly = true },
 
             new ToolUse("buy_item",
                 PickLang(buyItemHans, buyItemHant, buyItemEn),
@@ -111,8 +113,7 @@ public partial class VPetChatProcess
                  new() { Name = "max_unit", Type = "number", Description = PickLang("允许的最高单价；无限制时省略", "允許的最高單價；無限制時省略", "Maximum unit price allowed; omit if none") },
                  new() { Name = "min_remaining", Type = "number", Description = PickLang("购买后至少保留的余额；无限制时省略", "購買後至少保留的餘額；無限制時省略", "Minimum balance to keep after purchase; omit if none") },
                  new() { Name = "exclusive_total", Type = "boolean", Description = PickLang("合计须严格低于 max_total 时传 true", "合計須嚴格低於 max_total 時傳 true", "Set true if total must be strictly less than max_total") },
-                 new() { Name = "exclusive_unit", Type = "boolean", Description = PickLang("单价须严格低于 max_unit 时传 true", "單價須嚴格低於 max_unit 時傳 true", "Set true if unit price must be strictly less than max_unit") }],
-                Localization),
+                 new() { Name = "exclusive_unit", Type = "boolean", Description = PickLang("单价须严格低于 max_unit 时传 true", "單價須嚴格低於 max_unit 時傳 true", "Set true if unit price must be strictly less than max_unit") }]),
 
             new ToolUse("eat_item",
                 PickLang(eatItemHans, eatItemHant, eatItemEn),
@@ -122,8 +123,7 @@ public partial class VPetChatProcess
                 MultilingualEmbeddings(eatItemHans, eatItemHant, eatItemEn),
                 [new() { Name = "target", Description = PickLang("背包中的准确商品 id", "背包中的準確商品 id", "Exact item id in inventory"), IsRequired = true },
                  new() { Name = "quantity", Type = "integer", Description = PickLang("食用数量，未指定时为 1", "食用數量，未指定時為 1", "Quantity to consume (default 1)"), IsRequired = true },
-                 new() { Name = "display_index", Type = "integer", Description = PickLang("玩家指原展示列表第几个（从 1 开始）；无序号时省略", "玩家指原展示清單第幾個（從 1 開始）；無序號時省略", "1-based index in the previously shown list; omit if unspecified") }],
-                Localization),
+                 new() { Name = "display_index", Type = "integer", Description = PickLang("玩家指原展示列表第几个（从 1 开始）；无序号时省略", "玩家指原展示清單第幾個（從 1 開始）；無序號時省略", "1-based index in the previously shown list; omit if unspecified") }]),
 
             new ToolUse("stop_activity",
                 PickLang(stopActHans, stopActHant, stopActEn),
@@ -131,8 +131,7 @@ public partial class VPetChatProcess
                  "結束", "學習", "別幹",
                  "stop", "cancel", "end", "quit", "work", "job", "study", "play", "rest", "break"],
                 MultilingualEmbeddings(stopActHans, stopActHant, stopActEn),
-                [],
-                Localization),
+                []),
 
             new ToolUse("list_activities",
                 PickLang(listActHans, listActHant, listActEn),
@@ -140,8 +139,7 @@ public partial class VPetChatProcess
                  "賺錢", "學習", "上課", "課程", "活動", "娛樂",
                  "work", "job", "study", "course", "class", "play", "activity", "activities", "task", "list"],
                 MultilingualEmbeddings(listActHans, listActHant, listActEn),
-                [new ToolUse.Arg { Name = "search", Description = PickLang("活动名或类型关键词（如 工作/学习/玩耍）；空字符串返回匹配活动", "活動名或類型關鍵詞（如 工作/學習/玩耍）；空字串回傳符合活動", "Activity name or type keyword (e.g. work/study/play); empty returns matching activities") }],
-                Localization) { ReadOnly = true },
+                [new ToolUse.Arg { Name = "search", Description = PickLang("活动名或类型关键词（如 工作/学习/玩耍）；空字符串返回匹配活动", "活動名或類型關鍵詞（如 工作/學習/玩耍）；空字串回傳符合活動", "Activity name or type keyword (e.g. work/study/play); empty returns matching activities") }]) { ReadOnly = true },
 
             new ToolUse("start_activity",
                 PickLang(startActHans, startActHant, startActEn),
@@ -149,8 +147,7 @@ public partial class VPetChatProcess
                  "賺錢", "學習", "上課", "開始", "開工", "活動", "任務",
                  "start", "begin", "do", "work", "job", "study", "play", "activity", "task"],
                 MultilingualEmbeddings(startActHans, startActHant, startActEn),
-                [new ToolUse.Arg { Name = "target", Description = PickLang("活动目录中的准确 id", "活動目錄中的準確 id", "Exact activity id from the activity catalog"), IsRequired = true }],
-                Localization),
+                [new ToolUse.Arg { Name = "target", Description = PickLang("活动目录中的准确 id", "活動目錄中的準確 id", "Exact activity id from the activity catalog"), IsRequired = true }]),
 
             new ToolUse("adjust_state",
                 PickLang(adjustStateHans, adjustStateHant, adjustStateEn),
@@ -159,8 +156,7 @@ public partial class VPetChatProcess
                  "mood", "affinity", "feeling", "likability", "affection", "emotion"],
                 MultilingualEmbeddings(adjustStateHans, adjustStateHant, adjustStateEn),
                 [new ToolUse.Arg { Name = "feeling", Type = "number", Description = PickLang("心情改变量，-20 到 20", "心情改變量，-20 到 20", "Mood delta from -20 to 20") },
-                 new ToolUse.Arg { Name = "affinity_strength", Type = "integer", Description = PickLang("好感强度，-100 到 100", "好感強度，-100 到 100", "Affinity change strength from -100 to 100") }],
-                Localization),
+                 new ToolUse.Arg { Name = "affinity_strength", Type = "integer", Description = PickLang("好感强度，-100 到 100", "好感強度，-100 到 100", "Affinity change strength from -100 to 100") }]),
 
             new ToolUse("search_animations",
                 PickLang(searchAnimHans, searchAnimHant, searchAnimEn),
@@ -168,8 +164,7 @@ public partial class VPetChatProcess
                  "動畫", "動作", "賣萌",
                  "animation", "animations", "action", "dance", "emote", "gesture", "perform", "search", "list"],
                 MultilingualEmbeddings(searchAnimHans, searchAnimHant, searchAnimEn),
-                [new ToolUse.Arg { Name = "search", Description = PickLang("动画名关键词", "動畫名關鍵詞", "Animation name keyword") }],
-                Localization) { ReadOnly = true },
+                [new ToolUse.Arg { Name = "search", Description = PickLang("动画名关键词", "動畫名關鍵詞", "Animation name keyword") }]) { ReadOnly = true },
 
             new ToolUse("play_animation",
                 PickLang(playAnimHans, playAnimHant, playAnimEn),
@@ -177,8 +172,7 @@ public partial class VPetChatProcess
                  "動畫", "動作", "賣萌", "揮手", "轉圈",
                  "play", "perform", "animation", "action", "dance", "emote", "wave", "spin"],
                 MultilingualEmbeddings(playAnimHans, playAnimHant, playAnimEn),
-                [new ToolUse.Arg { Name = "name", Description = PickLang("动画名称", "動畫名稱", "Animation name"), IsRequired = true }],
-                Localization),
+                [new ToolUse.Arg { Name = "name", Description = PickLang("动画名称", "動畫名稱", "Animation name"), IsRequired = true }]),
 
             new ToolUse("read_file",
                 PickLang(readFileHans, readFileHant, readFileEn),
@@ -187,7 +181,7 @@ public partial class VPetChatProcess
                  "read", "open", "view", "file", "text", "note", "document", "path", "folder", "directory"],
                 MultilingualEmbeddings(readFileHans, readFileHant, readFileEn),
                 [new() { Name = "path", Description = PickLang("可读文件的绝对路径，或相对于默认目录的路径", "可讀檔案的絕對路徑，或相對於預設目錄的路徑", "Absolute file path, or path relative to the default folder") },
-                 new() { Name = "offset", Type = "integer", Description = PickLang("起始字符位置，默认 0", "起始字元位置，預設 0", "Starting character offset (default 0)") }], Localization) { ReadOnly = true },
+                 new() { Name = "offset", Type = "integer", Description = PickLang("起始字符位置，默认 0", "起始字元位置，預設 0", "Starting character offset (default 0)") }]) { ReadOnly = true },
 
             new ToolUse("write_file",
                 PickLang(writeFileHans, writeFileHant, writeFileEn),
@@ -196,7 +190,7 @@ public partial class VPetChatProcess
                  "write", "save", "create", "edit", "update", "file", "note", "code", "document", "folder"],
                 MultilingualEmbeddings(writeFileHans, writeFileHant, writeFileEn),
                 [new() { Name = "path", Description = PickLang("绝对路径，或相对于首个允许目录的文件路径", "絕對路徑，或相對於首個允許目錄的檔案路徑", "Absolute path, or path relative to the first allowed folder"), IsRequired = true },
-                 new() { Name = "content", Description = PickLang("完整文件内容", "完整檔案內容", "Complete file content"), IsRequired = true }], Localization),
+                 new() { Name = "content", Description = PickLang("完整文件内容", "完整檔案內容", "Complete file content"), IsRequired = true }]),
 
             new ToolUse("web_search",
                 PickLang(webSearchHans, webSearchHant, webSearchEn),
@@ -205,8 +199,7 @@ public partial class VPetChatProcess
                  "search", "web", "internet", "online", "lookup", "weather", "news", "wiki", "guide", "latest", "info"],
                 MultilingualEmbeddings(webSearchHans, webSearchHant, webSearchEn),
                 [new ToolUse.Arg { Name = "query", Description = PickLang("简洁准确的搜索关键词", "簡潔準確的搜尋關鍵詞", "Concise, accurate search query"), IsRequired = true },
-                 new ToolUse.Arg { Name = "count", Type = "integer", Description = PickLang("返回条数，默认 5，范围 1 到 10", "回傳筆數，預設 5，範圍 1 到 10", "Number of results (default 5, range 1-10)") }],
-                Localization)
+                 new ToolUse.Arg { Name = "count", Type = "integer", Description = PickLang("返回条数，默认 5，范围 1 到 10", "回傳筆數，預設 5，範圍 1 到 10", "Number of results (default 5, range 1-10)") }])
             {
                 ReadOnly = true,
                 Execute = RunWebSearch
@@ -229,7 +222,53 @@ public partial class VPetChatProcess
             MultilingualEmbeddings(reminderHans, reminderHant, reminderEn),
             [new() { Name = "content", Description = PickLang("到点提醒玩家的事项", "到點提醒玩家的事項", "What to remind the user about"), IsRequired = true },
              new() { Name = "delay_seconds", Type = "integer", Description = PickLang("从现在到提醒的秒数，与 due_time 二选一", "從現在到提醒的秒數，與 due_time 二選一", "Seconds from now until reminder (either this or due_time)") },
-             new() { Name = "due_time", Description = PickLang("本地到期时间，与 delay_seconds 二选一", "本地到期時間，與 delay_seconds 二選一", "Local due time (either this or delay_seconds)") }],
-            Localization));
+             new() { Name = "due_time", Description = PickLang("本地到期时间，与 delay_seconds 二选一", "本地到期時間，與 delay_seconds 二選一", "Local due time (either this or delay_seconds)") }]));
+    }
+
+    public void RegisterPluginManifests(IEnumerable<ChatPluginManifest>? manifests,
+        Func<string, string, ChatTurn, Dictionary<string, string>, HostReceipt>? executor = null)
+    {
+        lock (turnGate)
+        {
+            Tools.RemoveAll(t => t.PluginId.Length > 0);
+            PluginInstructions.Clear();
+            if (manifests == null) return;
+
+            var usedCodes = new HashSet<string>(Tools.Select(t => t.Code), StringComparer.OrdinalIgnoreCase);
+            int pluginCount = 0;
+            int toolCount = 0;
+
+            foreach (var manifest in manifests)
+            {
+                if (pluginCount >= 8 || toolCount >= 24) break;
+                string pluginId = (manifest.PluginId ?? "").Trim();
+                if (pluginId.Length == 0 || PluginInstructions.ContainsKey(pluginId) && Tools.Any(t => t.PluginId.Equals(pluginId, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                pluginCount++;
+
+                string instruction = (manifest.Instruction ?? "").Trim();
+                if (instruction.Length > 500) instruction = instruction[..500];
+                if (instruction.Length > 0)
+                    PluginInstructions[pluginId] = instruction;
+
+                if (manifest.Tools == null) continue;
+                foreach (var tool in manifest.Tools)
+                {
+                    if (toolCount >= 24) break;
+                    string code = (tool.Code ?? "").Trim();
+                    if (code.Length == 0 || !usedCodes.Add(code)) continue;
+                    toolCount++;
+
+                    var created = new ToolUse(code, tool.Description ?? "", tool.Keywords ?? [], tool.EmbeddingTexts ?? [], tool.Args ?? [])
+                    {
+                        PluginId = pluginId,
+                        AllowNaturalRecall = manifest.AllowNaturalRecall,
+                        ReadOnly = tool.ReadOnly,
+                        Execute = executor == null ? null : (turn, args) => executor(pluginId, code, turn, args)
+                    };
+                    Tools.Add(created);
+                }
+            }
+        }
     }
 }

@@ -53,7 +53,7 @@ public partial class VPetChatProcess
                     r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? r.Reply : null
                 }),
                 Answer = x.Turn == null ? x.MemoryAnswer : null, Observation = x.Turn?.Observation,
-                Receipts = x.Turn?.Receipts.Where(r => r.Tool is not ("历史补查" or "操作判断")).Select(r =>
+                Receipts = x.Turn?.Receipts.Where(r => !r.IsInternalStep).Select(r =>
                 {
                     string ctx = r.ToContext();
                     return ctx.Length > 400 ? ctx[..400] + "…" : ctx;
@@ -161,7 +161,7 @@ public partial class VPetChatProcess
             if (previous != null) Summaries.Remove(previous);
             bool allow = (previous != null && previous.Allow) || entries.Any(TrainingSourceAllowed);
             Summaries.Add(new() { Allow = allow, Text = recap, ThroughDialogueId = entries[^1].DialogueId });
-            DiaryEntries.Add(new DiaryEntry(diary, Localization)
+            DiaryEntries.Add(new DiaryEntry(diary)
             {
                 Allow = allow, SourceDialogueIds = entries.Select(x => x.DialogueId).ToList(),
                 SourceTurns = entries.Where(x => x.Turn != null).Select(x => x.Turn!.TurnId).ToList()

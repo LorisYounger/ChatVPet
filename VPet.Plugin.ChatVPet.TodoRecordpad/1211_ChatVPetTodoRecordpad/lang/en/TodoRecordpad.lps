@@ -1,0 +1,83 @@
+TODO 记录板#TODO Recordpad:|
+打开管理窗口#Open Manager Window:|
+显示 / 隐藏悬浮看板#Show / Hide Floating Board:|
+打开完整管理窗口#Open Full Manager Window:|
+隐藏悬浮看板（可在 MOD 菜单或管理窗口中重新打开）#Hide floating board (reopen in MOD menu or manager window):|
+隐藏看板（可在 MOD 设置中重新打开）#Hide board (reopen in MOD config):|
+仅未完成#Open Only:|
+显示全部#Show All:|
+看图#View Image:|
+查看大图#View Full Image:|
+删图#Remove Image:|
+选图#Pick Image:|
+粘图#Paste Image:|
+保存#Save:|
+保存修改#Save Changes:|
+删除#Delete:|
+取消#Cancel:|
+还原#Revert:|
+清空#Clear:|
+重置#Reset:|
+确定#OK:|
+改名#Rename:|
+重命名#Rename:|
+新建#New:|
++ 新建#+ New:|
+新建待办#New TODO:|
++ 新建待办#+ New TODO:|
+创建待办#Create TODO:|
+完整编辑#Full Edit:|
+添加#Add:|
+当前跟随桌宠（拖动标题栏或点击切换固定位置）#Following pet (drag header or click to pin):|
+当前固定位置（点击切回跟随桌宠）#Pinned position (click to follow pet):|
+取消置顶#Unpin from top:|
+置顶显示#Always on top:|
+折叠为常驻提示#Collapse to compact bar:|
+展开完整看板#Expand full board:|
+全部#All:|
+未完成#Open:|
+已完成#Done:|
+高#High:|
+中#Normal:|
+低#Low:|
+全部优先级#All Priorities:|
+优先级#Priority:|
+优先级：{0}#Priority: {0}:|
+分类#Categories:|
+分类（可手动输入新分类）#Category (pick or type new):|
+选择已有分类，或直接输入新分类名称#Select an existing category or type a new one:|
+输入新分类名…#New category name…:|
+输入新名称…#New name…:|
+重命名分类#Rename Category:|
+删除分类#Delete Category:|
+暂无分类，点击上方「+ 新建」或等待 AI 自动创建。#No categories yet. Click "+ New" above or let AI create one automatically.:|
+分类「{0}」下有 {1} 条待办，删除分类后这些待办将移至「{2}」，确定删除吗？#Category "{0}" has {1} item(s). Deleting it will move them to "{2}". Continue?:|
+标题#Title:|
+输入待办标题…#Enter TODO title…:|
+详细说明#Details:|
+补充说明（可选）…#Notes (optional)…:|
+补充说明、步骤或备注（可选）…#Details, steps, or notes (optional)…:|
+TODO 记录板管理#TODO Recordpad Manager:|
+显示悬浮看板#Show Floating Board:|
+隐藏悬浮看板#Hide Floating Board:|
+搜索标题、说明或分类…#Search title, details, or category…:|
+直接输入待办标题并回车（不经 AI，写入当前分类）…#Type TODO title and press Enter (adds directly to current category without AI)…:|
+快速添加待办，回车写入当前分类…#Quick add TODO, press Enter to save to current category…:|
+回车直接添加到「{0}」分类（不经 AI）#Press Enter to add directly to "{0}" (without AI):|
+直接写入所选分类，不经过 AI 总结#Saves directly to the chosen category without AI:|
+编辑待办 #{0}#Edit TODO #{0}:|
+删除待办#Delete TODO:|
+确定删除这条待办事项吗？#Delete this TODO item?:|
+{0} · 未完成 {1} / 共 {2}#{0} · Open {1} / Total {2}:|
+未完成 {0} / 共 {1}#Open {0} / Total {1}:|
+当前筛选下暂无待办事项#No TODO items match the current filter:|
+暂无待办事项#No TODO items:|
+还有 {0} 项未显示，点击展开…#{0} more items, click to expand…:|
+查看原图#View full image:|
+点击缩略图查看大图#Click thumbnail to view full image:|
+已附带图片#Image attached:|
+无图片#No image:|
+TODO 附图#TODO Image:|
+创建于 {0}#Created {0}:|
+完成于 {0}#Completed {0}:|
+创建 {0} · 完成 {1}#Created {0} · Done {1}:|

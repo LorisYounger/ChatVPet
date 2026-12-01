@@ -1,0 +1,353 @@
+<Window x:Class="VPet.Plugin.ChatVPet.TodoRecordpad.TodoBoardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ll="clr-namespace:LinePutScript.Localization.WPF;assembly=LinePutScript.Localization.WPF"
+        xmlns:pu="clr-namespace:Panuon.WPF.UI;assembly=Panuon.WPF.UI"
+        mc:Ignorable="d"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Width="390"
+        Height="440"
+        Loaded="Window_Loaded"
+        SizeChanged="Window_SizeChanged"
+        Closing="Window_Closing"
+        Closed="Window_Closed">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/VPet-Simulator.Windows.Interface;component/ResourceStyle.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="ResizeThumb" TargetType="Thumb">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border Background="Transparent" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="HeaderIconBtn" TargetType="Button">
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="2,0,0,0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="pu:ButtonHelper.CornerRadius" Value="4" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource SecondaryLight}" />
+            </Style>
+
+            <Style x:Key="ChipBtn" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="8,2" />
+                <Setter Property="Margin" Value="0,0,4,4" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Background" Value="{DynamicResource SecondaryLight}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="pu:ButtonHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource Secondary}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+
+            <Style x:Key="ActiveChipBtn" BasedOn="{StaticResource ChipBtn}" TargetType="Button">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimaryDarker}" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource DARKPrimaryDark}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource DARKPrimaryText}" />
+            </Style>
+
+            <Style x:Key="CompactBtn" TargetType="Button">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Padding" Value="8,3" />
+                <Setter Property="Margin" Value="0,0,5,0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Background" Value="{DynamicResource SecondaryLight}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="pu:ButtonHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource Secondary}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+
+            <Style x:Key="CompactAccentBtn" BasedOn="{StaticResource CompactBtn}" TargetType="Button">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimaryDarker}" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource DARKPrimaryDark}" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource DARKPrimaryText}" />
+            </Style>
+
+            <Style x:Key="CompactDangerBtn" BasedOn="{StaticResource CompactBtn}" TargetType="Button">
+                <Setter Property="Background" Value="{DynamicResource SecondaryLighter}" />
+                <Setter Property="Foreground" Value="#DC2626" />
+                <Setter Property="BorderBrush" Value="#DC2626" />
+                <Setter Property="pu:ButtonHelper.HoverBackground" Value="#28DC2626" />
+                <Setter Property="pu:ButtonHelper.HoverForeground" Value="#DC2626" />
+            </Style>
+
+            <Style x:Key="BoardTextBox" BasedOn="{StaticResource StandardTextBoxStyle}" TargetType="TextBox">
+                <Setter Property="Height" Value="28" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Padding" Value="7,0" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="pu:TextBoxHelper.CornerRadius" Value="5" />
+            </Style>
+
+            <Style x:Key="BoardComboBox" BasedOn="{StaticResource StandardComboBoxStyle}" TargetType="ComboBox">
+                <Setter Property="Height" Value="26" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="BorderThickness" Value="1.2" />
+                <Setter Property="Padding" Value="7,0,18,0" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="MaxDropDownHeight" Value="240" />
+                <Setter Property="VirtualizingPanel.ScrollUnit" Value="Item" />
+                <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+                <Setter Property="pu:ComboBoxHelper.CornerRadius" Value="5" />
+                <Setter Property="pu:ComboBoxHelper.ItemsHeight" Value="26" />
+                <Setter Property="pu:ComboBoxHelper.ItemsPadding" Value="10,0" />
+                <Setter Property="pu:DropDownHelper.MinHeight" Value="0" />
+                <Setter Property="pu:DropDownHelper.MaxHeight" Value="240" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <Border x:Name="rootCard"
+                Background="{DynamicResource PrimaryLighter}"
+                BorderBrush="{DynamicResource DARKPrimary}"
+                BorderThickness="2"
+                CornerRadius="10"
+                Padding="10,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Header Bar -->
+                <DockPanel Grid.Row="0" Background="Transparent" Cursor="SizeAll"
+                           MouseLeftButtonDown="HeaderBar_MouseLeftButtonDown">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="btnOpenManager" Style="{StaticResource HeaderIconBtn}" Content="☰"
+                                ToolTip="{ll:Str '打开完整管理窗口'}" Click="BtnOpenManager_Click" />
+                        <Button x:Name="btnDock" Style="{StaticResource HeaderIconBtn}" Click="BtnDock_Click" />
+                        <Button x:Name="btnTopmost" Style="{StaticResource HeaderIconBtn}" Click="BtnTopmost_Click" />
+                        <Button x:Name="btnExpand" Style="{StaticResource HeaderIconBtn}" Click="BtnExpand_Click" />
+                        <Button x:Name="btnHide" Style="{StaticResource HeaderIconBtn}" Content="✕"
+                                ToolTip="{ll:Str '隐藏悬浮看板（可在 MOD 菜单或管理窗口中重新打开）'}"
+                                Click="BtnHide_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="headerTitle" Text="TODO (0)" FontWeight="Bold" FontSize="13"
+                               Foreground="{DynamicResource PrimaryText}" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <!-- Category Filter Row (Expanded Mode) -->
+                <DockPanel x:Name="filterHost" Grid.Row="1" Margin="0,6,0,4">
+                    <Button x:Name="btnShowDone" DockPanel.Dock="Right" Style="{StaticResource ChipBtn}"
+                            Margin="6,0,0,4" VerticalAlignment="Top"
+                            Content="{ll:Str '仅未完成'}" Click="BtnShowDone_Click" />
+                    <ItemsControl x:Name="icCategoryChips">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding Label}" Click="CategoryChip_Click">
+                                    <Button.Style>
+                                        <Style BasedOn="{StaticResource ChipBtn}" TargetType="Button">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                    <Setter Property="Background" Value="{DynamicResource DARKPrimary}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource DARKPrimaryText}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimaryDarker}" />
+                                                    <Setter Property="pu:ButtonHelper.HoverBackground" Value="{DynamicResource DARKPrimaryDark}" />
+                                                    <Setter Property="pu:ButtonHelper.HoverForeground" Value="{DynamicResource DARKPrimaryText}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+
+                <!-- TODO Items List (fills available height) -->
+                <ScrollViewer x:Name="itemsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                    <StackPanel>
+                        <ItemsControl x:Name="icItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="6" Padding="6,5" Margin="0,0,0,4" Cursor="Hand"
+                                            Background="{DynamicResource SecondaryLighter}" BorderThickness="1"
+                                            MouseLeftButtonUp="ItemRow_MouseLeftButtonUp">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="BorderBrush" Value="Transparent" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DARKPrimary}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <CheckBox Style="{DynamicResource ThemedCheckBoxStyle}"
+                                                          IsChecked="{Binding Done, Mode=OneWay}"
+                                                          VerticalAlignment="Center" Margin="0,0,6,0" Cursor="Hand"
+                                                          Click="ItemCheckBox_Click" />
+                                                <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                         Fill="{Binding PriorityBrush}" />
+                                                <Border Background="{DynamicResource SecondaryLight}" CornerRadius="4"
+                                                        Padding="5,1" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Category}" FontSize="10.5" Opacity="0.85" />
+                                                </Border>
+                                                <Button DockPanel.Dock="Right" Content="🖼" ToolTip="{ll:Str '查看原图'}"
+                                                        Background="Transparent" BorderThickness="0" Padding="4,0,2,0"
+                                                        Cursor="Hand" VerticalAlignment="Center"
+                                                        Visibility="{Binding ImageVisibility}"
+                                                        Click="ItemImageBtn_Click" />
+                                                <TextBlock Text="{Binding Title}" FontSize="12.5" VerticalAlignment="Center"
+                                                           TextWrapping="{Binding TitleWrapping}"
+                                                           TextTrimming="{Binding TitleTrimming}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                            <Setter Property="Opacity" Value="0.95" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Done}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                                    <Setter Property="Opacity" Value="0.55" />
+                                                                    <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Detail}" FontSize="11.5" Opacity="0.72"
+                                                       TextWrapping="Wrap" Margin="22,2,0,0"
+                                                       Visibility="{Binding DetailVisibility}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="tbEmptyBoard" Text="{ll:Str '暂无待办事项'}"
+                                   FontSize="12" Opacity="0.65" Margin="2,6" HorizontalAlignment="Center"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Inline Quick Editor -->
+                <Border x:Name="editorCard" Grid.Row="3"
+                        Background="{DynamicResource SecondaryLighter}"
+                        BorderBrush="{DynamicResource DARKPrimary}"
+                        BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,6,0,0"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBox x:Name="tbEditTitle" Style="{StaticResource BoardTextBox}" Margin="0,0,0,6"
+                                 pu:TextBoxHelper.Watermark="{ll:Str '输入待办标题…'}" />
+
+                        <DockPanel>
+                            <ComboBox x:Name="cbEditPriority" DockPanel.Dock="Right"
+                                      Style="{StaticResource BoardComboBox}" Width="78" />
+                            <ComboBox x:Name="cbEditCategory" Style="{StaticResource BoardComboBox}"
+                                      IsEditable="True" MinWidth="110" Margin="0,0,6,0" />
+                        </DockPanel>
+
+                        <TextBox x:Name="tbEditDetail" Style="{StaticResource BoardTextBox}"
+                                 Height="Auto" MinHeight="44" MaxHeight="76" Margin="0,6" Padding="7,5"
+                                 VerticalContentAlignment="Top" TextWrapping="Wrap"
+                                 AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                 pu:TextBoxHelper.Watermark="{ll:Str '补充说明（可选）…'}" />
+
+                        <WrapPanel Margin="0,0,0,6">
+                            <Button Style="{StaticResource CompactBtn}" Content="{ll:Str '选图'}" Click="BtnPickImage_Click" />
+                            <Button Style="{StaticResource CompactBtn}" Content="{ll:Str '粘图'}" Click="BtnPasteImage_Click" />
+                            <Button x:Name="btnViewEditImage" Style="{StaticResource CompactBtn}"
+                                    Content="{ll:Str '看图'}" Click="BtnViewEditImage_Click" Visibility="Collapsed" />
+                            <Button x:Name="btnRemoveEditImage" Style="{StaticResource CompactDangerBtn}"
+                                    Content="{ll:Str '删图'}" Click="BtnRemoveEditImage_Click" Visibility="Collapsed" />
+                            <TextBlock x:Name="editImageStatus" FontSize="11.5" Opacity="0.8"
+                                       VerticalAlignment="Center" Text="{ll:Str '无图片'}" />
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Style="{StaticResource CompactBtn}"
+                                    Content="{ll:Str '完整编辑'}" Click="BtnOpenInManager_Click" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource CompactDangerBtn}" Content="{ll:Str '删除'}" Click="BtnDeleteEdit_Click" />
+                                <Button Style="{StaticResource CompactBtn}" Content="{ll:Str '取消'}" Click="BtnCancelEdit_Click" />
+                                <Button Style="{StaticResource CompactAccentBtn}" Margin="0" Content="{ll:Str '保存'}" Click="BtnSaveEdit_Click" />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Bottom Quick Add Bar -->
+                <Border x:Name="quickAddHost" Grid.Row="4" Margin="0,6,0,0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CompactAccentBtn}"
+                                Width="30" Height="28" Margin="6,0,0,0" Content="+" Click="BtnQuickAdd_Click" />
+                        <TextBox x:Name="tbQuickAdd" Style="{StaticResource BoardTextBox}"
+                                 pu:TextBoxHelper.Watermark="{ll:Str '快速添加待办，回车写入当前分类…'}"
+                                 KeyDown="TbQuickAdd_KeyDown" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Subtle bottom-right resize grip indicator -->
+        <Path HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,5"
+              IsHitTestVisible="False" Opacity="0.45"
+              Stroke="{DynamicResource DARKPrimary}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M 0,8 L 8,0 M 4,8 L 8,4" />
+
+        <!-- 8-Direction Resize Thumbs -->
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="L" Width="6" Margin="0,10" HorizontalAlignment="Left" Cursor="SizeWE"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="R" Width="6" Margin="0,10" HorizontalAlignment="Right" Cursor="SizeWE"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="T" Height="5" Margin="10,0" VerticalAlignment="Top" Cursor="SizeNS"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="B" Height="6" Margin="10,0" VerticalAlignment="Bottom" Cursor="SizeNS"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="TL" Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="SizeNWSE"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="TR" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="SizeNESW"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="BL" Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="SizeNESW"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+        <Thumb Style="{StaticResource ResizeThumb}" Tag="BR" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="SizeNWSE"
+               DragStarted="ResizeThumb_DragStarted" DragDelta="ResizeThumb_DragDelta" DragCompleted="ResizeThumb_DragCompleted" />
+    </Grid>
+</Window>

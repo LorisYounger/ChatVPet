@@ -7,10 +7,12 @@ namespace ChatVPet.ChatProcess
     /// </summary>
     /// virtual 意味着你可以继承重写个动态工具库
     /// 宿主通过 Execute 返回可核对的执行回执
-    public class ToolUse : IInCheck, Iw2vSource
+    public class ToolUse : Iw2vSource
     {
         [JsonIgnore] public bool Enabled { get; set; } = true;
         [JsonIgnore] public bool ReadOnly { get; set; }
+        [JsonIgnore] public string PluginId { get; set; } = "";
+        [JsonIgnore] public bool AllowNaturalRecall { get; set; } = true;
         [JsonIgnore] public Func<ChatTurn, Dictionary<string, string>, HostReceipt>? Execute { get; set; }
         /// <summary>
         /// 初始化 ToolUse 类的新实例
@@ -27,12 +29,11 @@ namespace ChatVPet.ChatProcess
         /// <param name="keyword">关键字数组</param>
         /// <param name="embeddingTexts">用于生成向量的文本数组</param>
         /// <param name="args">参数列表</param>
-        /// <param name="localization">本地化接口</param>
         /// <param name="important_muit">重要性乘法权重</param>
         /// <param name="important_plus">重要性加法权重</param>
         public ToolUse(string code, string descriptive, string[] keyword, string[] embeddingTexts,
                        List<Arg> args,
-                       ILocalization localization, double important_muit = 2, double important_plus = 0)
+                       double important_muit = 2, double important_plus = 0)
         {
             Code = code;
             Descriptive = descriptive;
@@ -126,8 +127,6 @@ namespace ChatVPet.ChatProcess
         ];
 
         private readonly string[] _embeddingExamples = [];
-
-        public float InCheck(string message, float similarity) => IInCheck.InCheck(message, similarity, this);
 
         public class ParameterSchema
         {

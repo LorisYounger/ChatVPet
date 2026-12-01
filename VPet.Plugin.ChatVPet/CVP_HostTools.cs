@@ -54,10 +54,9 @@ public partial class CVPPlugin
         var window = (Window)MW;
         var closed = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
         void OnClosed(object? sender, EventArgs args) => closed.TrySetResult(true);
-        MW.Dispatcher.Invoke(() => window.Closed += OnClosed);
+        MW.Dispatcher.Invoke(() => { window.Closed += OnClosed; MW.Close(); });
         try
         {
-            MW.Dispatcher.Invoke(MW.Close);
             return closed.Task.Wait(TimeSpan.FromSeconds(20))
                 ? new HostReceipt { Status = "applied", Facts = "宿主已保存并关闭。" }
                 : new HostReceipt { Status = "unknown", Facts = "已请求正常退出，但尚未收到关闭完成通知。" };

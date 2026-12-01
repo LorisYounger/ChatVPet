@@ -11,7 +11,7 @@ namespace ChatVPet.ChatProcess
     /// 知识数据库 
     /// </summary>
     /// virtual 意味着你可以继承重写个动态知识库
-    public class KnowledgeDataBase : Iw2vSource, IInCheck
+    public class KnowledgeDataBase : Iw2vSource
     {
         public KnowledgeDataBase()
         {
@@ -23,10 +23,9 @@ namespace ChatVPet.ChatProcess
         /// <param name="knowledgeData">知识库数据</param>
         /// <param name="keyword">关键字数组</param>
         /// <param name="embeddingTexts">用于检索的例句</param>
-        /// <param name="localization">本地化接口</param>
         /// <param name="important_muit">重要性乘法权重</param>
         /// <param name="important_plus">重要性加法权重</param>
-        public KnowledgeDataBase(string knowledgeData, string[] keyword, string[] embeddingTexts, ILocalization localization, double important_muit = 2, double important_plus = 0)
+        public KnowledgeDataBase(string knowledgeData, string[] keyword, string[] embeddingTexts, double important_muit = 2.2, double important_plus = 0.01)
         {
             KnowledgeData = knowledgeData;
             ImportanceWeight_Muti = (float)important_muit;
@@ -55,8 +54,6 @@ namespace ChatVPet.ChatProcess
         public virtual IEnumerable<string> EmbeddingTexts => [.. _embeddingExamples, KnowledgeData];
 
         private readonly string[] _embeddingExamples = [];
-
-        public float InCheck(string message, float similarity) => IInCheck.InCheck(message, similarity, this);
 
     }
 }

@@ -8,27 +8,37 @@ namespace ChatVPet.ChatProcess
     {
         private static readonly Regex TokenRegex = new(@"[\u4e00-\u9fff]|[\p{L}\p{N}]+", RegexOptions.Compiled);
 
+        internal static List<string> TokenizeQuery(string query, ILocalization? localization = null)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return [];
+
+            var stopWords = localization?.StopWords;
+            IEnumerable<string> tokens = localization != null
+                ? localization.WordSplit(query)
+                : TokenRegex.Matches(query.ToLowerInvariant()).Select(x => x.Value);
+
+            return tokens
+                .Where(w => !string.IsNullOrWhiteSpace(w) && (stopWords == null || !stopWords.Contains(w)))
+                .Select(w => w.ToLowerInvariant())
+                .Distinct()
+                .ToList();
+        }
+
         /// <summary>
         /// 计算查询文本与关键词集合的关键词命中率。 数值越大越相似
         /// </summary>
         public static float ComputeKeywordSimilarity(string query, IEnumerable<string> keywords, ILocalization? localization = null)
+            => ComputeKeywordSimilarity(TokenizeQuery(query, localization), keywords, localization);
+
+        internal static float ComputeKeywordSimilarity(IReadOnlyList<string> queryTerms, IEnumerable<string> keywords, ILocalization? localization = null)
         {
-            if (string.IsNullOrWhiteSpace(query))
+            if (queryTerms.Count == 0)
                 return 0;
 
             Func<string, IEnumerable<string>> split = localization != null
                 ? localization.WordSplit
                 : text => TokenRegex.Matches(text.ToLowerInvariant()).Select(x => x.Value);
-
-            var stopWords = localization?.StopWords.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var queryTerms = split(query)
-                .Where(w => !string.IsNullOrWhiteSpace(w) && (stopWords == null || !stopWords.Contains(w)))
-                .Select(w => w.ToLowerInvariant())
-                .Distinct()
-                .ToList();
-
-            if (queryTerms.Count == 0)
-                return 0;
 
             var keywordSet = keywords
                 .Where(x => !string.IsNullOrWhiteSpace(x))
