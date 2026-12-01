@@ -35,8 +35,13 @@ public sealed class ReplyFeedback
     public bool Withdrawn { get; set; }
     public List<ReplyCandidate> Candidates { get; set; } = [];
 
-    public string Answer(ChatTurn turn, string id) => id.Length > 0 ? Candidates.First(x => x.Id == id).Raw :
-        ResultRevision == 0 ? turn.FirstReply : turn.Results.First(x => x.Revision == ResultRevision).Reply;
+    public string Answer(ChatTurn turn, string id)
+    {
+        if (id.Length > 0) return Candidates.First(x => x.Id == id).Raw;
+        if (ResultRevision == 0) return turn.FirstReply;
+        var exchange = turn.Results.First(x => x.Revision == ResultRevision);
+        return exchange.FirstReply.Length > 0 ? exchange.FirstReply : exchange.Reply;
+    }
 }
 
 public partial class ChatTurn
@@ -79,7 +84,7 @@ public partial class ChatTurn
             }
             prefix.Add(new("user", initialInput));
             if (revision == 0) return prefix;
-            prefix.Add(new("assistant", Initial.Raw));
+            prefix.Add(new("assistant", FirstReply.Length > 0 ? FirstReply : Initial.Raw));
         }
         foreach (var exchange in Results)
         {
@@ -87,7 +92,7 @@ public partial class ChatTurn
             same &= exchange.Input == trainingInput;
             prefix.Add(new("user", trainingInput, true));
             if (exchange.Revision == revision && exchange.Reply.Length > 0) return prefix;
-            prefix.Add(new("assistant", exchange.Reply));
+            prefix.Add(new("assistant", exchange.FirstReply.Length > 0 ? exchange.FirstReply : exchange.Reply));
         }
         throw new InvalidOperationException("找不到这个已完成的回执版本。");
     }
@@ -103,13 +108,13 @@ public partial class ChatTurn
         {
             messages.Add(new("user", InitialInput));
             if (revision == 0) return messages;
-            messages.Add(new("assistant", Initial.Raw));
+            messages.Add(new("assistant", EffectiveReplyRaw(0)));
         }
         foreach (var exchange in Results)
         {
             messages.Add(new("user", exchange.Input, true));
             if (exchange.Revision == revision && exchange.Reply.Length > 0) return messages;
-            messages.Add(new("assistant", exchange.Reply));
+            messages.Add(new("assistant", EffectiveReplyRaw(exchange.Revision)));
         }
         throw new InvalidOperationException("找不到这个已完成的回执版本。");
     }
@@ -123,7 +128,10 @@ public partial class VPetChatProcess
         var messages = turn.ReplyPrefix(revision);
         if (!string.IsNullOrWhiteSpace(direction))
         {
-            messages.Add(new("assistant", parent.Length > 0 ? parent : revision == 0 ? turn.FirstReply : turn.Results.First(r => r.Revision == revision).Reply));
+            string fallback = revision == 0
+                ? turn.FirstReply
+                : turn.Results.First(r => r.Revision == revision) is { } ex && ex.FirstReply.Length > 0 ? ex.FirstReply : turn.Results.First(r => r.Revision == revision).Reply;
+            messages.Add(new("assistant", parent.Length > 0 ? parent : fallback));
             messages.Add(new("user", ChatProtocol.RevisionRequestPrefix(turn.Language) + direction));
         }
         return GenerateReply(turn, messages, revision != 0);
@@ -133,14 +141,56 @@ public partial class VPetChatProcess
     {
         lock (turnGate)
         {
-            var dialogue = Dialogues.LastOrDefault();
-            if (dialogue?.Turn != turn || turn.AnswerVersion != version || revision != 0
-                || !turn.OperationsFinished || turn.Receipts.Count != 0 || !ChatProtocol.TryParse(turn.Initial.Raw, true, out _)
-                || Dialogues.Any(d => d.Turn?.LastSequence > turn.Sequence)
-                || !GetUncompressedHistory(GetSummary()).Contains(dialogue) || !ChatProtocol.TryParse(raw, true, out var header)) return false;
-            turn.Initial = header;
+            var dialogue = Dialogues.FirstOrDefault(d => d.Turn == turn);
+            if (dialogue == null || turn.AnswerVersion != version || !turn.OperationsFinished || turn.PendingReply)
+                return false;
+            if (revision == 0)
+            {
+                if (turn.FirstReply.Length == 0 && turn.Initial.Raw.Length == 0)
+                    return false;
+                if (!ChatProtocol.TryParse(raw, false, out var header))
+                    return false;
+                if (turn.FirstReply.Length == 0)
+                    turn.FirstReply = turn.Initial.Raw;
+                turn.Initial = header;
+                if (turn.PendingReply)
+                    turn.PresentedRevision = turn.ReceiptRevision;
+                if (!turn.Results.Any(r => r.Reply.Length > 0))
+                    dialogue.Answer = raw;
+            }
+            else
+            {
+                var exchange = turn.Results.FirstOrDefault(x => x.Revision == revision && x.Reply.Length > 0);
+                if (exchange == null || !ChatProtocol.TryParse(raw, true, out _))
+                    return false;
+                if (exchange.FirstReply.Length == 0)
+                    exchange.FirstReply = exchange.Reply;
+                exchange.Reply = raw;
+                if (ReferenceEquals(exchange, turn.Results.LastOrDefault(r => r.Reply.Length > 0)))
+                    dialogue.Answer = raw;
+            }
+            var summary = GetSummary();
+            int index = Dialogues.IndexOf(dialogue);
+            if (summary != null && index >= 0)
+            {
+                int boundary = Dialogues.FindIndex(x => x.DialogueId == summary.ThroughDialogueId);
+                if (index <= boundary)
+                {
+                    Summaries.Remove(summary);
+                    var invalidatedIds = new HashSet<string>(StringComparer.Ordinal);
+                    var invalidatedTurnIds = new HashSet<string>(StringComparer.Ordinal);
+                    for (int i = 0; i <= boundary; i++)
+                    {
+                        Dialogues[i].IsActive = true;
+                        invalidatedIds.Add(Dialogues[i].DialogueId);
+                        if (Dialogues[i].Turn != null) invalidatedTurnIds.Add(Dialogues[i].Turn!.TurnId);
+                    }
+                    DiaryEntries.RemoveAll(x => x.SourceDialogueIds.Any(invalidatedIds.Contains)
+                        || x.SourceTurns.Any(invalidatedTurnIds.Contains));
+                }
+            }
             turn.AnswerVersion++;
-            dialogue.Answer = raw;
+            Retrieval.Clear();
             Checkpoint?.Invoke();
             return true;
         }

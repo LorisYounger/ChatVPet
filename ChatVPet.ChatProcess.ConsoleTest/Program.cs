@@ -20,6 +20,14 @@ internal static class Program
             PluginChecks.Run();
             return;
         }
+        if (args.Contains("--turn-test"))
+        {
+            TurnChecks.Run();
+            CacheChecks.Run();
+            CompletionChecks.Run();
+            PluginChecks.Run();
+            return;
+        }
         if (args.Contains("--self-test"))
         {
             RetrievalChecks.Run();

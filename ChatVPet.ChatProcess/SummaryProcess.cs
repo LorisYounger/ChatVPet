@@ -47,10 +47,10 @@ public partial class VPetChatProcess
             previousSummary = previous?.Text ?? "",
             dialogues = entries.Select(x => new
             {
-                x.CreatedAt, x.Question, Sequence = x.Turn?.Sequence, InitialAnswer = x.Turn?.Initial.Raw,
+                x.CreatedAt, x.Question, Sequence = x.Turn?.Sequence, InitialAnswer = x.Turn?.EffectiveReplyRaw(0),
                 Callbacks = x.Turn?.Results.Where(r => r.Reply.Length > 0).Select(r => new
                 {
-                    r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? r.Reply : null
+                    r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? x.Turn.EffectiveReplyRaw(r.Revision) : null
                 }),
                 Answer = x.Turn == null ? x.MemoryAnswer : null, Observation = x.Turn?.Observation,
                 Receipts = x.Turn?.Receipts.Where(r => !r.IsInternalStep).Select(r =>

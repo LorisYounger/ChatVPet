@@ -74,7 +74,7 @@ internal static class FeedbackExport
                 if (!string.IsNullOrWhiteSpace(t.FirstReply))
                     stages.Add((0, t.FirstReply));
                 foreach (var ex in t.Results.Where(r => !string.IsNullOrWhiteSpace(r.Reply)))
-                    stages.Add((ex.Revision, ex.Reply));
+                    stages.Add((ex.Revision, string.IsNullOrWhiteSpace(ex.FirstReply) ? ex.Reply : ex.FirstReply));
 
                 foreach (var (revision, originalReply) in stages)
                 {

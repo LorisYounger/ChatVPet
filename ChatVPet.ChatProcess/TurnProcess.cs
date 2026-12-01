@@ -748,7 +748,7 @@ public partial class VPetChatProcess
             if (existingReply.Length == 0)
             {
                 exchange.Sequence = NextSequence();
-                exchange.Reply = dialogue.Answer = reply.Raw;
+                exchange.FirstReply = exchange.Reply = dialogue.Answer = reply.Raw;
                 Checkpoint?.Invoke();
             }
         }
