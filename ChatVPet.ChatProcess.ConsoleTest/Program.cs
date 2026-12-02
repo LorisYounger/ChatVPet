@@ -10,11 +10,6 @@ internal static class Program
     private static void Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-        if (args.Length >= 3 && args[0] == "--export-feedback")
-        {
-            FeedbackExport.Run(args[1], args[2], args.Skip(3));
-            return;
-        }
         if (args.Contains("--plugin-test"))
         {
             PluginChecks.Run();

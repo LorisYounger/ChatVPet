@@ -5,8 +5,6 @@ namespace ChatVPet.ChatProcess
     /// </summary>
     public class DiaryEntry : Dialogue
     {
-        public bool Allow { get; set; }
-
         public List<string> SourceTurns { get; set; } = [];
         public List<string> SourceDialogueIds { get; set; } = [];
         /// <summary>衰减下限，防止权重归零</summary>

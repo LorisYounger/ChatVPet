@@ -117,7 +117,7 @@ namespace ChatVPet.ChatProcess
         public IEnumerable<string> KeyWords { get; set; }
 
         /// <summary>
-        /// 嵌入向量的原始文本列表（工具名、描述、参数信息），每项独立生成一个向量
+        /// 嵌入向量的原始文本列表（工具描述与检索例句），每项独立生成一个向量
         /// </summary>
         [JsonIgnore]
         public virtual IEnumerable<string> EmbeddingTexts =>

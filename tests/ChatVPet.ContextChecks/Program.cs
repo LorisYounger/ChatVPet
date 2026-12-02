@@ -97,26 +97,24 @@ foreach (var (language, label) in new[] { ("zh-Hans", "近期互动"), ("zh-Hant
         $"Initial input and compact history escape recent events in {language}");
 }
 
-foreach (var (source, allow, memoryAllowed) in new[] { ("reminder", true, true), ("click", false, true), ("proactive", true, false) })
+foreach (var source in new[] { "reminder", "click", "proactive" })
 {
     var process = NewProcess();
     process.MaxHistoryBeforeCompress = 0;
     process.MaxHistoryCount = 0;
     process.MemoryLimit = 1;
-    process.Ask("hello", "", _ => { }, new(), allow: memoryAllowed, hostEvents: "fed pudding");
+    process.Ask("hello", "", _ => { }, new(), hostEvents: "fed pudding");
     process.AIAPIEmbeddingFunction = inputs => inputs.Select(_ => new float[] { 1, 0 }).ToArray();
     process.AIAPIRerankFunction = (_, docs) => docs.Select(doc => doc.Contains("近期互动: fed pudding") ? 1f : 0f).ToArray();
     int replies = 0, screenshots = 0, ends = 0;
     process.AIAPIAskFunction = (_, _, _) => { replies++; return new() { Reply = "[expression:gentle][screenshot]\nhello" }; };
     process.ScreenshotFunction = _ => { screenshots++; return new() { Status = "observed" }; };
-    process.Ask("pudding", "", response => { if (response.IsEnd) ends++; }, new(), allow: allow, source: source);
+    process.Ask("pudding", "", response => { if (response.IsEnd) ends++; }, new(), source: source);
     var turn = process.Dialogues[^1].Turn!;
     Check(turn.History.Count == 0 && turn.Reference.Contains("近期互动: fed pudding"),
         $"{source} retrieves earlier host events before the initial reply");
     Check(turn.Source == source && turn.InitialPresented && turn.OperationsFinished && ends == 1
         && replies == 1 && screenshots == 0 && turn.Receipts.Count == 0, $"{source} finishes after presenting one reply");
-    Check(turn.Allow == allow && turn.InputAuthorized == (allow && memoryAllowed),
-        $"{source} respects both turn consent and retrieved memory consent");
 }
 
 var reminderCatalog = NewProcess();
@@ -244,7 +242,17 @@ p.CompressHistory();
 Check(JObject.Parse(pendingInput)["dialogues"]!.Count() == 1 && p.Summaries[0].ThroughDialogueId == p.Dialogues[0].DialogueId, "An unresolved action prevents compression from jumping across its turn");
 
 p = NewProcess();
-p.Dialogues.AddRange(Enumerable.Range(0, 4).Select(i => Entry(p, "concurrent " + i)));
+p.Dialogues.AddRange(Enumerable.Range(0, 4).Select(i => new Dialogue("concurrent " + i, "[expression:gentle]\nanswer")
+{
+    Turn = new()
+    {
+        Sequence = i + 1,
+        Original = "concurrent " + i,
+        InitialInput = "concurrent " + i,
+        Initial = new() { Raw = "[expression:gentle]\nanswer", Body = "answer", Expression = "gentle", Tags = ["expression"] },
+        OperationsFinished = true
+    }
+}));
 using (var started = new ManualResetEventSlim())
 using (var release = new ManualResetEventSlim())
 {
@@ -261,6 +269,47 @@ using (var release = new ManualResetEventSlim())
     Ask(p, "after publish");
     Check(p.Dialogues[^1].Turn!.History.Where(x => x.Role == "user").Select(x => x.Content).SequenceEqual(new[] { "concurrent 3", "appended during compression" }), "Publishing a background recap preserves turns appended during generation");
 }
+
+// Legacy pre-protocol dialogues (Turn == null) are compressed into diary + summary before first V2 chat.
+p = NewProcess();
+p.MaxHistoryBeforeCompress = 24;
+p.DiaryKeepRecentCount = 10;
+for (int i = 0; i < 5; i++) p.Dialogues.Add(new Dialogue("legacy q" + i, "legacy plain answer " + i));
+int legacySummaryCalls = 0;
+p.SummaryAPIAskFunction = (_, _, _) => { legacySummaryCalls++; return Summary("legacy recap"); };
+Ask(p, "first v2 chat");
+Check(legacySummaryCalls == 1 && p.Summaries.Single().ThroughDialogueId == p.Dialogues[4].DialogueId
+    && p.DiaryEntries.Count == 1 && p.Dialogues[^1].Turn!.Summary == "legacy recap"
+    && p.Dialogues[^1].Turn!.History.Count == 0,
+    "First V2 chat compresses all legacy headerless dialogues into diary and summary without polluting history");
+Ask(p, "second v2 chat");
+Check(legacySummaryCalls == 1 && p.Dialogues[^1].Turn!.History.Count == 2,
+    "Subsequent V2 chats do not re-trigger legacy compression once legacy tail is cleared");
+
+// Partially compressed legacy save with leftover legacy tail before V2 turns also clears only the legacy prefix.
+p = NewProcess();
+p.MaxHistoryBeforeCompress = 24;
+p.DiaryKeepRecentCount = 10;
+for (int i = 0; i < 4; i++) p.Dialogues.Add(new Dialogue("old " + i, "plain " + i));
+p.Summaries.Add(new() { ThroughDialogueId = p.Dialogues[1].DialogueId, Text = "earlier legacy recap" });
+p.Dialogues.Add(new Dialogue("v2 kept", "[expression:gentle]\nv2 reply")
+{
+    Turn = new()
+    {
+        Sequence = 1,
+        Original = "v2 kept",
+        InitialInput = "v2 kept",
+        Initial = new() { Raw = "[expression:gentle]\nv2 reply", Body = "v2 reply", Expression = "gentle", Tags = ["expression"] },
+        OperationsFinished = true
+    }
+});
+int tailSummaryCalls = 0;
+p.SummaryAPIAskFunction = (_, _, _) => { tailSummaryCalls++; return Summary("merged legacy recap"); };
+Ask(p, "next after mixed tail");
+Check(tailSummaryCalls == 1 && p.Summaries.Single().ThroughDialogueId == p.Dialogues[3].DialogueId
+    && p.Dialogues[^1].Turn!.Summary == "merged legacy recap"
+    && p.Dialogues[^1].Turn!.History.Select(m => m.Content).SequenceEqual(["v2 kept", "[expression:gentle]\nv2 reply"]),
+    "Leftover legacy prefix before V2 turns is compressed into summary while preserving V2 history");
 
 foreach (string mutation in new[] { "delete", "edit", "switch" })
 {
@@ -518,39 +567,6 @@ foreach (bool reportsCache in new[] { true, false })
     }
     finally { listener.Stop(); }
 }
-var permissions = new VPetChatProcess { MaxHistoryBeforeCompress = 2, DiaryKeepRecentCount = 1, MemoryLimit = 0 };
-permissions.AIAPIAskFunction = (_,_,_) => new() { Reply = "[expression:gentle]\n收到。" };
-permissions.SummaryAPIAskFunction = (_,_,_) => new() { Reply = "{\"diary\":\"含授权对话的日记\",\"summary\":\"含授权对话的提要\"}" };
-permissions.Ask("未授权秘密", "", _ => { }, new(), false);
-permissions.Ask("已授权第一句", "", _ => { }, new(), true);
-permissions.Ask("已授权第二句", "", _ => { }, new(), true);
-permissions.Ask("未授权近期句", "", _ => { }, new(), false);
-permissions.Ask("带观察的授权句", "视觉AI描述：桌宠穿着红短裙", _ => { }, new(), true);
-var mixedTurn = permissions.Dialogues[^1].Turn!;
-Check(mixedTurn.Allow && mixedTurn.Summary.Length > 0 && permissions.Summaries.Single().Allow && permissions.DiaryEntries.Single().Allow,
-    "Mixed summary/diary containing at least one authorized turn is marked trainable");
-var sanitizedPrefix = mixedTurn.TrainingPrefix(0, out bool sameInput, out string omissionReason);
-Check(sanitizedPrefix != null && omissionReason.Length == 0 && !sameInput
-    && sanitizedPrefix.All(m => !m.Content.Contains("未授权秘密") && !m.Content.Contains("未授权近期句"))
-    && sanitizedPrefix.Any(m => m.Content.Contains("已授权第二句"))
-    && sanitizedPrefix[^1].Content.Contains("含授权对话的提要")
-    && sanitizedPrefix[^1].Content.Contains("视觉AI描述：桌宠穿着红短裙"),
-    "Authorized turns strip unauthorized raw history while keeping authorized history, trainable recap, and vision observation text");
-var allPrivate = new VPetChatProcess { MaxHistoryBeforeCompress = 2, DiaryKeepRecentCount = 0, MemoryLimit = 0 };
-allPrivate.AIAPIAskFunction = (_,_,_) => new() { Reply = "[expression:gentle]\n收到。" };
-allPrivate.SummaryAPIAskFunction = (_,_,_) => new() { Reply = "{\"diary\":\"纯私密日记\",\"summary\":\"纯私密提要\"}" };
-allPrivate.Ask("私密1", "", _ => { }, new(), false);
-allPrivate.Ask("私密2", "", _ => { }, new(), false);
-allPrivate.Ask("私密3", "", _ => { }, new(), false);
-allPrivate.Ask("后来开启授权的一句", "", _ => { }, new(), true);
-var afterPrivate = allPrivate.Dialogues[^1].Turn!;
-var strippedPrivate = afterPrivate.TrainingPrefix(0, out _, out _);
-Check(!allPrivate.Summaries.Single().Allow && !allPrivate.DiaryEntries.Single().Allow
-    && strippedPrivate != null && strippedPrivate.All(m => !m.Content.Contains("纯私密提要") && !m.Content.Contains("私密")),
-    "Purely unauthorized summary stays excluded while later authorized turns still export cleanly");
-var legacy = JsonConvert.DeserializeObject<ChatTurn>("{}")!;
-Check(!legacy.Allow && legacy.TrainingPrefix(0,out _,out _) == null, "Missing historical consent never opts a turn in");
-
 // WebSearch mode resolution, multi-provider HTTP adapters, and [delegate] -> web_search flow.
 Check(ModelApiClient.ResolveSearchMode("auto", "https://api.deepseek.com") == "deepseek"
     && ModelApiClient.ResolveSearchMode("auto", "https://api.openai.com/v1") == "openai_responses"

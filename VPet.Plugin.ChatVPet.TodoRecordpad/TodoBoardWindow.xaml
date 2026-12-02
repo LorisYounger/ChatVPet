@@ -157,7 +157,7 @@
                         <Button x:Name="btnTopmost" Style="{StaticResource HeaderIconBtn}" Click="BtnTopmost_Click" />
                         <Button x:Name="btnExpand" Style="{StaticResource HeaderIconBtn}" Click="BtnExpand_Click" />
                         <Button x:Name="btnHide" Style="{StaticResource HeaderIconBtn}" Content="✕"
-                                ToolTip="{ll:Str '隐藏悬浮看板（可在 MOD 菜单或管理窗口中重新打开）'}"
+                                ToolTip="{ll:Str '隐藏悬浮看板（可在管理窗口中重新打开）'}"
                                 Click="BtnHide_Click" />
                     </StackPanel>
                     <TextBlock x:Name="headerTitle" Text="TODO (0)" FontWeight="Bold" FontSize="13"

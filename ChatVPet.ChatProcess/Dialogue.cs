@@ -28,10 +28,7 @@ namespace ChatVPet.ChatProcess
         // A failed lookup is not a correction to the player's facts or completed host actions.
         // Keep the original reply for display/history, but do not recycle it as memory evidence.
         [JsonIgnore]
-        public string EffectiveAnswer => Turn?.EffectiveFinalAnswer() is { Length: > 0 } effective ? effective : Answer;
-
-        [JsonIgnore]
-        public string MemoryAnswer => Turn?.Receipts.Any(x => x.StepId == "recall" && x.Status != "observed") == true ? "" : EffectiveAnswer;
+        public string MemoryAnswer => Turn?.Receipts.Any(x => x.StepId == "recall" && x.Status != "observed") == true ? "" : Answer;
 
         internal IEnumerable<string> HostEvidence
         {

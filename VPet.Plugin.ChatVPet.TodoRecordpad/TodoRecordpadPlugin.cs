@@ -34,14 +34,9 @@ public sealed class TodoRecordpadPlugin : MainPlugin, IChatVPetPlugin
 
     public override void LoadPlugin()
     {
-        var rootMenu = new MenuItem { Header = "TODO 记录板".Translate() };
-        var openManagerItem = new MenuItem { Header = "打开管理窗口".Translate() };
+        var openManagerItem = new MenuItem { Header = "TODO 记录板".Translate() };
         openManagerItem.Click += (_, _) => ShowManager();
-        var toggleBoardItem = new MenuItem { Header = "显示 / 隐藏悬浮看板".Translate() };
-        toggleBoardItem.Click += (_, _) => ToggleBoard();
-        rootMenu.Items.Add(openManagerItem);
-        rootMenu.Items.Add(toggleBoardItem);
-        MW.Main.ToolBar.MenuMODConfig.Items.Add(rootMenu);
+        MW.Main.ToolBar.MenuMODConfig.Items.Add(openManagerItem);
     }
 
     public override void GameLoaded()

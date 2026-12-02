@@ -23,7 +23,8 @@ public static class ChatProtocol
 
     private static readonly string[] Order = ["delegate", "mood", "affinity", "expression", "recall", "screenshot", "animation", "quit"];
     private static readonly string[] Expressions = ["affectionate", "angry", "cheerful", "conscientious", "disgruntled", "embarrassed", "fearful", "gentle", "sad", "serious"];
-    private static readonly Regex HeaderToken = new(@"\G\[([a-z][a-z0-9_]*)(?::([a-z]+))?\]", RegexOptions.Compiled);
+    private static readonly Regex HeaderToken = new(@"\G\[([a-zA-Z][a-zA-Z0-9_]*)(?::([a-zA-Z]+))?\]", RegexOptions.Compiled);
+    private static readonly Regex BodyHeaderLine = new(@"(?m)^[ \t]*(?:\[[a-zA-Z][a-zA-Z0-9_]*(?::[a-zA-Z]+)?\][ \t]*)+[ \t]*\r?$", RegexOptions.Compiled);
     private static readonly string Template = ReadTemplate("ChatVPet.SystemTemplate");
     private static readonly string TemplateHant = ReadTemplate("ChatVPet.SystemTemplate.zh-Hant");
     private static readonly string TemplateEn = ReadTemplate("ChatVPet.SystemTemplate.en");
@@ -117,40 +118,80 @@ public static class ChatProtocol
 
     public static bool TryParse(string output, bool continuation, out ChatHeader header)
     {
-        header = new ChatHeader { Raw = output };
-        int newline = output.IndexOf('\n');
-        if (newline < 0) return false;
-        string line = output[..newline].TrimEnd('\r');
-        header.Body = output[(newline + 1)..].Trim();
-        if (header.Body.Length == 0) return false;
-        if (Regex.IsMatch(header.Body, @"(?m)^[ \t]*(?:\[[a-z][a-z0-9_]*(?::[a-z]+)?\])+[ \t]*\r?$")) return false;
-        int position = 0, last = -1;
-        while (position < line.Length)
+        header = new ChatHeader { Raw = output ?? "" };
+        if (string.IsNullOrWhiteSpace(output)) return false;
+        string trimmed = output.TrimStart();
+        int newline = trimmed.IndexOf('\n');
+        string firstLine = newline < 0 ? trimmed.TrimEnd('\r') : trimmed[..newline].TrimEnd('\r');
+        string afterFirstLine = newline < 0 ? "" : trimmed[(newline + 1)..];
+        int position = 0;
+        while (position < firstLine.Length)
         {
-            var match = HeaderToken.Match(line, position);
-            if (!match.Success) return false;
-            string tag = match.Groups[1].Value;
+            int tokenStart = position;
+            while (tokenStart < firstLine.Length && firstLine[tokenStart] is ' ' or '\t') tokenStart++;
+            if (tokenStart >= firstLine.Length)
+            {
+                position = tokenStart;
+                break;
+            }
+            if (firstLine[tokenStart] != '[')
+                break;
+
+            var match = HeaderToken.Match(firstLine, tokenStart);
+            if (!match.Success)
+            {
+                if (header.Tags.Count == 0) return false;
+                if (tokenStart == position) return false;
+                int close = firstLine.IndexOf(']', tokenStart + 1);
+                if (close > tokenStart + 1 && firstLine[(close + 1)..].Trim().Length == 0 && afterFirstLine.Trim().Length > 0)
+                    return false;
+                break;
+            }
+            string tag = match.Groups[1].Value.ToLowerInvariant();
             if (header.Tags.Contains(tag)) return false;
             header.Tags.Add(tag);
-            int order = Array.IndexOf(Order, tag);
-            if (order >= 0)
-            {
-                if (order <= last) return false;
-                last = order;
-            }
-            else
-                header.Unknown.Add(match.Value);
+            if (Array.IndexOf(Order, tag) < 0)
+                header.Unknown.Add("[" + tag + "]");
             if (tag == "expression")
             {
-                header.Expression = match.Groups[2].Value;
+                if (!match.Groups[2].Success) return false;
+                header.Expression = match.Groups[2].Value.ToLowerInvariant();
                 if (!Expressions.Contains(header.Expression)) return false;
             }
             else if (match.Groups[2].Success) return false;
-            position += match.Length;
+            position = tokenStart + match.Length;
         }
-        if (continuation) return header.Tags.Count == 1 && header.Expression != null;
-        if (header.Expression == null && !header.Has("animation")) return false;
-        return !header.Has("quit") || (header.Expression != null && header.Tags.Count == 2);
+        if (header.Tags.Count == 0) return false;
+        string inlineTail = firstLine[position..].Trim();
+        string rest = afterFirstLine.Trim();
+        header.Body = inlineTail.Length == 0 ? rest
+            : rest.Length == 0 ? inlineTail
+            : inlineTail + "\n" + rest;
+        if (header.Body.Length == 0) return false;
+        if (BodyHeaderLine.IsMatch(header.Body)) return false;
+        if (continuation)
+        {
+            if (header.Tags.Count != 1 || header.Expression == null) return false;
+        }
+        else
+        {
+            if (header.Expression == null && !header.Has("animation")) return false;
+            if (header.Has("quit") && (header.Expression == null || header.Tags.Count != 2)) return false;
+        }
+        header.Tags = header.Tags
+            .Where(t => Array.IndexOf(Order, t) >= 0)
+            .OrderBy(t => Array.IndexOf(Order, t))
+            .Concat(header.Tags.Where(t => Array.IndexOf(Order, t) < 0))
+            .ToList();
+        var canonicalHeader = new StringBuilder();
+        foreach (var t in header.Tags)
+        {
+            canonicalHeader.Append('[').Append(t);
+            if (t == "expression") canonicalHeader.Append(':').Append(header.Expression);
+            canonicalHeader.Append(']');
+        }
+        header.Raw = canonicalHeader.Append('\n').Append(header.Body).ToString();
+        return true;
     }
 
     public static string Field(string text) => text.Replace('[', '(').Replace(']', ')')
@@ -285,13 +326,6 @@ public static class ChatProtocol
             "\n记录原则：1) 主人的偏好、经历与名称更正以 Question 为准，新事实覆盖旧事实；称呼本来就来自宿主设置，别写“主人未确认姓名”“名称不一致待确认”之类的备注；" +
             "2) 游戏写操作以 Receipts 为准，某轮没操作不影响之前已完成的记录；纯查询或闲聊不必记录“无游戏操作”“未购买”“无回执”等空待办；" +
             "3) 当轮 Answer 为空或补查没命中时，保留 previousSummary 里已有的事实。"
-    };
-
-    public static string RevisionRequestPrefix(string? language = null) => NormalizeLanguage(language) switch
-    {
-        TraditionalChinese => "本次改答要求：",
-        English => "Revision request: ",
-        _ => "本次改答要求："
     };
 
     public static string ToolNotePrefix(string? language = null) => NormalizeLanguage(language) switch

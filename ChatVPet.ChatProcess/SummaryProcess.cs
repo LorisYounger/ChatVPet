@@ -12,6 +12,7 @@ public partial class VPetChatProcess
     /// <summary>Hard limit for the rendered chat text, including the fixed system and current input.</summary>
     public int RequestCharacterLimit { get; set; } = 48000;
     [JsonIgnore] public string LastSummaryError { get; private set; } = "";
+    [JsonIgnore] public Action<ConversationSummary?, IReadOnlyList<Dialogue>, ConversationSummary, DiaryEntry>? OnSummaryPublished;
     private int summaryRunning;
 
     public string ReadSummary()
@@ -47,10 +48,10 @@ public partial class VPetChatProcess
             previousSummary = previous?.Text ?? "",
             dialogues = entries.Select(x => new
             {
-                x.CreatedAt, x.Question, Sequence = x.Turn?.Sequence, InitialAnswer = x.Turn?.EffectiveReplyRaw(0),
+                x.CreatedAt, x.Question, Sequence = x.Turn?.Sequence, InitialAnswer = x.Turn?.Initial.Raw,
                 Callbacks = x.Turn?.Results.Where(r => r.Reply.Length > 0).Select(r => new
                 {
-                    r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? x.Turn.EffectiveReplyRaw(r.Revision) : null
+                    r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? r.Reply : null
                 }),
                 Answer = x.Turn == null ? x.MemoryAnswer : null, Observation = x.Turn?.Observation,
                 Receipts = x.Turn?.Receipts.Where(r => !r.IsInternalStep).Select(r =>
@@ -62,6 +63,24 @@ public partial class VPetChatProcess
         });
 
     public void CompressHistory() => CompressHistory(null);
+
+    /// <summary>
+    /// 将未压缩历史开头残留的旧版对话（Turn == null，不含新协议头）按批次全部整理为日记与前情提要，
+    /// 避免旧版无抬头回复进入多轮上下文诱导模型丢失对话协议。
+    /// </summary>
+    public void CompressLegacyHistory()
+    {
+        if (Interlocked.Exchange(ref summaryRunning, 1) != 0) return;
+        try
+        {
+            while (CompressLegacyHistoryBatch()) { }
+        }
+        catch (Exception ex)
+        {
+            LastSummaryError = "旧聊天记录整理未完成，原聊天记录已保留：" + ex.Message;
+        }
+        finally { Volatile.Write(ref summaryRunning, 0); }
+    }
 
     private void CompressHistory(long? available)
     {
@@ -77,6 +96,40 @@ public partial class VPetChatProcess
             LastSummaryError = "日记整理未完成，原聊天记录已保留：" + ex.Message;
         }
         finally { Volatile.Write(ref summaryRunning, 0); }
+    }
+
+    private bool CompressLegacyHistoryBatch()
+    {
+        List<Dialogue> entries = [];
+        ConversationSummary? previous;
+        string input, instruction;
+        AIAPIAsk summarize;
+        int limit;
+        lock (turnGate)
+        {
+            if (SummaryAPIAskFunction == null) return false;
+            summarize = SummaryAPIAskFunction;
+            previous = GetSummary();
+            var legacyPrefix = GetUncompressedHistory(previous).TakeWhile(x => x.Turn == null).ToList();
+            if (legacyPrefix.Count == 0) return false;
+            limit = Math.Max(1, SummaryCharacterLimit);
+            instruction = Localization.DiaryCompressionSystemPrompt + "\n" + ChatProtocol.SummaryInstruction(Language, limit);
+            long inputSize = instruction.Length + SummaryInput(previous, []).Length;
+            foreach (var entry in legacyPrefix)
+            {
+                inputSize += SummaryInput(null, [entry]).Length;
+                if (RequestCharacterLimit > 0 && inputSize > RequestCharacterLimit)
+                {
+                    if (entries.Count == 0) throw new InvalidDataException("单轮记录过长，无法在当前字符预算内整理。");
+                    break;
+                }
+                entries.Add(entry);
+            }
+            if (entries.Count == 0) return false;
+            input = SummaryInput(previous, entries);
+            LastSummaryError = "";
+        }
+        return PublishSummaryBatch(entries, previous, input, instruction, limit, summarize);
     }
 
     private bool CompressHistoryBatch(long? available)
@@ -142,6 +195,12 @@ public partial class VPetChatProcess
             input = SummaryInput(previous, entries);
             LastSummaryError = "";
         }
+        return PublishSummaryBatch(entries, previous, input, instruction, limit, summarize);
+    }
+
+    private bool PublishSummaryBatch(List<Dialogue> entries, ConversationSummary? previous,
+        string input, string instruction, int limit, AIAPIAsk summarize)
+    {
         // No conversation lock during network IO. Readers keep using the previous recap and tail.
         var result = summarize(instruction, [new("user", input)], []);
         if (!result.Completed || result.ToolCalls.Count > 0)
@@ -159,14 +218,16 @@ public partial class VPetChatProcess
                 !GetUncompressedHistory(previous).Take(entries.Count).SequenceEqual(entries) ||
                 entries.Any(x => !CanSummarize(x)) || input != SummaryInput(previous, entries)) return false;
             if (previous != null) Summaries.Remove(previous);
-            bool allow = (previous != null && previous.Allow) || entries.Any(TrainingSourceAllowed);
-            Summaries.Add(new() { Allow = allow, Text = recap, ThroughDialogueId = entries[^1].DialogueId });
-            DiaryEntries.Add(new DiaryEntry(diary)
+            var nextSummary = new ConversationSummary { Text = recap, ThroughDialogueId = entries[^1].DialogueId };
+            var nextDiary = new DiaryEntry(diary)
             {
-                Allow = allow, SourceDialogueIds = entries.Select(x => x.DialogueId).ToList(),
+                SourceDialogueIds = entries.Select(x => x.DialogueId).ToList(),
                 SourceTurns = entries.Where(x => x.Turn != null).Select(x => x.Turn!.TurnId).ToList()
-            });
+            };
+            Summaries.Add(nextSummary);
+            DiaryEntries.Add(nextDiary);
             foreach (var entry in entries) entry.IsActive = false;
+            OnSummaryPublished?.Invoke(previous, entries, nextSummary, nextDiary);
             Checkpoint?.Invoke();
             return true;
         }

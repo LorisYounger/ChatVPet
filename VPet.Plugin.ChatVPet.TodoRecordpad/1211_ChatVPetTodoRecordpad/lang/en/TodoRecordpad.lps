@@ -1,9 +1,6 @@
 TODO 记录板#TODO Recordpad:|
-打开管理窗口#Open Manager Window:|
-显示 / 隐藏悬浮看板#Show / Hide Floating Board:|
 打开完整管理窗口#Open Full Manager Window:|
-隐藏悬浮看板（可在 MOD 菜单或管理窗口中重新打开）#Hide floating board (reopen in MOD menu or manager window):|
-隐藏看板（可在 MOD 设置中重新打开）#Hide board (reopen in MOD config):|
+隐藏悬浮看板（可在管理窗口中重新打开）#Hide floating board (reopen in manager window):|
 仅未完成#Open Only:|
 显示全部#Show All:|
 看图#View Image:|

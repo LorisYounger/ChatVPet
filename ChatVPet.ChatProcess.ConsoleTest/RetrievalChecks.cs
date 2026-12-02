@@ -26,8 +26,8 @@ internal static class RetrievalChecks
         var restored = JsonConvert.DeserializeObject<KnowledgeDataBase>(JsonConvert.SerializeObject(knowledge))!;
         Check(restored.EmbeddingTexts.Contains("balance"), "Deserialized knowledge keeps its embedding text");
         var defaultTool = new ToolUse { Code = "old", Descriptive = "old description" };
-        defaultTool.Code = "updated";
-        Check(defaultTool.EmbeddingTexts.Contains("updated"), "Parameterless tools use current fields");
+        defaultTool.Descriptive = "updated description";
+        Check(defaultTool.EmbeddingTexts.Contains("updated description"), "Parameterless tools use current fields");
 
         int embeddingCalls = 0;
         var embeddedTexts = new List<string>();

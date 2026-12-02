@@ -2,6 +2,13 @@ using Newtonsoft.Json;
 
 namespace ChatVPet.ChatProcess;
 
+public sealed record TurnContextSnapshot(
+    ChatTurn Turn,
+    ConversationSummary? Summary,
+    IReadOnlyList<Dialogue> RecentDialogues,
+    IReadOnlyList<string> FittedKnowledge,
+    IReadOnlyList<(Dialogue Entry, string Text)> FittedMemories);
+
 public partial class VPetChatProcess
 {
     public string HostState { get; set; } = "";
@@ -23,28 +30,32 @@ public partial class VPetChatProcess
     [JsonIgnore] public Func<ChatTurn, ToolUse, bool>? AllowTool;
     [JsonIgnore] public Dictionary<string, string> PluginInstructions { get; } = new(StringComparer.OrdinalIgnoreCase);
     [JsonIgnore] public Action? Checkpoint;
+    [JsonIgnore] public Action<TurnContextSnapshot>? OnTurnPrepared;
+    [JsonIgnore] public Action<ChatTurn, IReadOnlyList<Dialogue>>? OnMemoriesRecalled;
     private readonly object turnGate = new();
 
     public void Ask(string message, Action<ProcessResponse> respond, ProcessControl control)
         => Ask(message, "", respond, control);
 
     public void Ask(string message, string observation, Action<ProcessResponse> respond, ProcessControl control,
-        bool allow = false, string? turnId = null, string chatModel = "", string toolModel = "", string source = "", string hostEvents = "",
+        string? turnId = null, string source = "", string hostEvents = "",
         string directPluginId = "", bool hasAttachedImage = false)
     {
         if (control.ForceToStop) return;
+        CompressLegacyHistory();
         CompressHistory();
         string? attemptedBoundary = null;
         while (!control.ForceToStop)
         {
             ChatTurn turn;
+            ConversationSummary? summary;
             List<Dialogue> recent;
             List<KnowledgeDataBase> knowledgePool;
             string boundary;
             lock (turnGate)
             {
                 if (control.ForceToStop) return;
-                var summary = GetSummary();
+                summary = GetSummary();
                 recent = GetUncompressedHistory(summary);
                 if (MaxHistoryBeforeCompress <= 0)
                 {
@@ -52,26 +63,15 @@ public partial class VPetChatProcess
                     recent = recent.Skip(recent.Take(skip).TakeWhile(CanSummarize).Count()).ToList();
                 }
                 var prior = Dialogues.LastOrDefault()?.Turn;
-                var authorizedRecent = recent.Where(TrainingSourceAllowed).ToList();
-                bool historyClean = authorizedRecent.Count == recent.Count;
-                bool summaryClean = summary == null || summary.Allow;
                 turn = new ChatTurn
                 {
-                    TrainingProtocolVersion = allow ? "2026-11-25" : "",
-                    ProcessVersion = typeof(VPetChatProcess).Assembly.ManifestModule.ModuleVersionId.ToString(),
-                    Template = chatModel == "chatvpet-qw35-9b-v1" ? "chatvpet-v1" : "process",
                     Language = ChatProtocol.NormalizeLanguage(Language),
-                    Allow = allow, TurnId = turnId ?? Guid.NewGuid().ToString("N"), ChatModel = chatModel, ToolModel = toolModel,
-                    InputAuthorized = allow && summaryClean && historyClean,
-                    ResultsAuthorized = allow,
+                    TurnId = turnId ?? Guid.NewGuid().ToString("N"),
                     Original = message, System = SystemDescription, State = HostState, Observation = observation,
                     Source = source, HostEvents = hostEvents,
                     DirectPluginId = directPluginId, HasAttachedImage = hasAttachedImage,
                     Summary = summary?.Text ?? "",
                     History = Dialogue.Timeline(recent, compactHistory: true).Select(x => x.Message).ToList(),
-                    TrainingHistory = allow && (!historyClean || !summaryClean)
-                        ? Dialogue.Timeline(authorizedRecent, compactHistory: true).Select(x => x.Message).ToList()
-                        : null,
                     DisplayedItems = prior?.DisplayedItems.Take(Math.Max(1, MaxCatalogItems)).ToList() ?? [],
                     OriginalDisplayedItems = prior?.DisplayedItems.Take(Math.Max(1, MaxCatalogItems)).ToList() ?? []
                 };
@@ -79,42 +79,35 @@ public partial class VPetChatProcess
                 boundary = summary?.ThroughDialogueId ?? "";
             }
             var fitted = new List<string>();
-            var fittedAuthorized = new List<string>();
+            var fittedKnowledge = new List<string>();
+            var fittedMemories = new List<(Dialogue Entry, string Text)>();
             int remaining = ContextCharacterBudget;
             string knowledgeQuery = string.IsNullOrWhiteSpace(observation) ? message : message + "\n" + observation;
             foreach (var item in Retrieval.Select(knowledgeQuery, knowledgePool, MaxKnowledgeCount))
                 if (item.KnowledgeData.Length <= remaining)
                 {
                     fitted.Add(item.KnowledgeData);
-                    fittedAuthorized.Add(item.KnowledgeData);
+                    fittedKnowledge.Add(item.KnowledgeData);
                     remaining -= item.KnowledgeData.Length + 2;
                 }
             var used = new HashSet<DiaryEntry>();
-            bool allMemoriesAuthorized = true;
             foreach (var item in SelectMemories(turn, MemoryLimit, recent))
             {
                 string text = MemoryText(item, turn.Language);
                 if (text.Length > remaining) continue;
-                fitted.Add(text); remaining -= text.Length + 2;
-                bool allowedSource = TrainingSourceAllowed(item);
-                if (allowedSource) fittedAuthorized.Add(text);
-                else allMemoriesAuthorized = false;
+                fitted.Add(text);
+                fittedMemories.Add((item, text));
+                remaining -= text.Length + 2;
                 if (item is DiaryEntry diary) used.Add(diary);
             }
-            turn.InputAuthorized &= allMemoriesAuthorized;
             turn.Reference = string.Join("; ", fitted);
             turn.UsedDiaryIds = used.Select(x => x.Id).ToList();
             turn.InitialInput = ChatProtocol.UserMessage(message, turn.State, turn.Reference, observation, summary: turn.Summary, language: turn.Language, events: turn.HostEvents);
-            if (allow && !turn.InputAuthorized)
-            {
-                string authorizedSummary = GetSummary() is { Allow: true } s ? s.Text : "";
-                string authorizedRef = string.Join("; ", fittedAuthorized);
-                turn.TrainingInitialInput = ChatProtocol.UserMessage(message, turn.State, authorizedRef, observation, summary: authorizedSummary, language: turn.Language, events: turn.HostEvents);
-            }
             long available = (long)RequestCharacterLimit - turn.System.Length - turn.InitialInput.Length;
             if (RequestCharacterLimit <= 0 || available < 0 || MaxHistoryBeforeCompress <= 0 || SummaryAPIAskFunction == null
                 || attemptedBoundary == boundary || turn.History.Sum(m => (long)m.Content.Length) <= available)
             {
+                OnTurnPrepared?.Invoke(new TurnContextSnapshot(turn, summary, recent, fittedKnowledge, fittedMemories));
                 RunTurn(turn, recent, used, respond, control);
                 return;
             }
@@ -132,7 +125,6 @@ public partial class VPetChatProcess
             {
                 turn.Sequence = NextSequence();
                 turn.Initial = new ChatHeader();
-                turn.FirstReply = "";
                 turn.InitialPresented = true;
                 foreach (var entry in DiaryEntries.Where(x => x.IsActive))
                     if (used.Contains(entry)) entry.OnHit(); else if (DiaryDecayRate > 0) entry.ApplyDecay(DiaryDecayRate);
@@ -144,13 +136,12 @@ public partial class VPetChatProcess
             return;
         }
         BeforeInitial?.Invoke(turn);
-        var initial = GenerateReply(turn, [.. turn.History, new("user", turn.InitialInput)], false);
+        var initial = GenerateReply(turn.System, [.. turn.History, new("user", turn.InitialInput)], false);
         if (control.ForceToStop) return;
         lock (turnGate)
         {
             turn.Sequence = NextSequence();
             turn.Initial = initial;
-            turn.FirstReply = initial.Raw;
             foreach (var entry in DiaryEntries.Where(x => x.IsActive))
                 if (used.Contains(entry)) entry.OnHit(); else if (DiaryDecayRate > 0) entry.ApplyDecay(DiaryDecayRate);
             var dialogue = new Dialogue(turn.Original, initial.Raw) { DialogueId = turn.TurnId, Turn = turn };
@@ -219,6 +210,7 @@ public partial class VPetChatProcess
                         return new HostReceipt { Status = "skipped", Facts = "本轮未启用额外检索。" };
                     var found = SelectMemories(turn, RecallMemoryLimit, recent);
                     var recalled = new List<string>();
+                    var recalledItems = new List<Dialogue>();
                     int remaining = ContextCharacterBudget;
                     lock (turnGate)
                     {
@@ -227,10 +219,11 @@ public partial class VPetChatProcess
                             string text = MemoryText(item, turn.Language);
                             if (text.Length > remaining) continue;
                             recalled.Add(text); remaining -= text.Length + 2;
-                            turn.ResultsAuthorized &= TrainingSourceAllowed(item);
+                            recalledItems.Add(item);
                             if (item is DiaryEntry entry && used.Add(entry)) { entry.OnHit(); turn.UsedDiaryIds.Add(entry.Id); }
                         }
                     }
+                    if (recalledItems.Count > 0) OnMemoriesRecalled?.Invoke(turn, recalledItems);
                     string recalledText = string.Join("; ", recalled);
                     return new HostReceipt
                     {
@@ -282,19 +275,17 @@ public partial class VPetChatProcess
     }
     [JsonIgnore] public Func<string, bool>? RemoteHostTool;
 
-    private static bool TrainingSourceAllowed(Dialogue d) => d is DiaryEntry diary ? diary.Allow : d.Turn is { Allow: true };
-
     private long NextSequence() => (Dialogues.Max(d => d.Turn?.LastSequence) ?? 0) + 1;
 
     [JsonIgnore] public Action<bool, bool>? ProtocolAttempt;
 
-    private ChatHeader GenerateReply(ChatTurn turn, IReadOnlyList<ChatMessage> messages, bool continuation)
+    public ChatHeader GenerateReply(string system, IReadOnlyList<ChatMessage> messages, bool continuation)
     {
-        if (RequestCharacterLimit > 0 && turn.System.Length + messages.Sum(x => (long)x.Content.Length) > RequestCharacterLimit)
+        if (RequestCharacterLimit > 0 && system.Length + messages.Sum(x => (long)x.Content.Length) > RequestCharacterLimit)
             throw new InvalidOperationException("聊天上下文超过字符上限，原记录已保留。请完成日记整理或调整上下文预算后重试。" + LastSummaryError);
         for (int attempt = 0; attempt < 2; attempt++)
         {
-            var result = AIAPIAskFunction!(turn.System, messages, []);
+            var result = AIAPIAskFunction!(system, messages, []);
             ChatHeader header = default!;
             bool valid = result.Completed && result.ToolCalls.Count == 0 && ChatProtocol.TryParse(result.Reply, continuation, out header);
             ProtocolAttempt?.Invoke(attempt == 0, valid);
@@ -722,15 +713,6 @@ public partial class VPetChatProcess
                     Input = ChatProtocol.UserMessage(turn.Original, turn.State, referenceText, observation: observationText,
                         initial: turn.Initial.Body, receipt: receiptText, language: turn.Language)
                 };
-                if (turn.Allow)
-                {
-                    if (turn.ConclusionRevision == turn.ReceiptRevision && turn.ResultReference.Length > 0
-                        && turn.Receipts.All(x => x.IsTerminal))
-                        exchange.TrainingInput = ChatProtocol.UserMessage(turn.Original, turn.State, observation: observationText,
-                            initial: turn.Initial.Body, receipt: turn.ResultReference, language: turn.Language);
-                    else if (turn.Receipts.All(x => x.IsTerminal))
-                        exchange.TrainingInput = exchange.Input;
-                }
                 turn.Results.Add(exchange);
                 Checkpoint?.Invoke();
             }
@@ -740,7 +722,7 @@ public partial class VPetChatProcess
         }
         ChatHeader reply;
         if (existingReply.Length == 0)
-            reply = GenerateReply(turn, messages!, true);
+            reply = GenerateReply(turn.System, messages!, true);
         else
             ChatProtocol.TryParse(existingReply, true, out reply);
         lock (turnGate)
@@ -748,7 +730,7 @@ public partial class VPetChatProcess
             if (existingReply.Length == 0)
             {
                 exchange.Sequence = NextSequence();
-                exchange.FirstReply = exchange.Reply = dialogue.Answer = reply.Raw;
+                exchange.Reply = dialogue.Answer = reply.Raw;
                 Checkpoint?.Invoke();
             }
         }
@@ -757,6 +739,58 @@ public partial class VPetChatProcess
         {
             turn.PresentedRevision = turn.ReceiptRevision;
             Checkpoint?.Invoke();
+        }
+    }
+
+    public bool ReplaceReply(ChatTurn turn, int revision, string raw)
+    {
+        lock (turnGate)
+        {
+            var dialogue = Dialogues.FirstOrDefault(d => d.Turn == turn);
+            if (dialogue == null || !turn.OperationsFinished || turn.PendingReply)
+                return false;
+            if (revision == 0)
+            {
+                if (turn.Initial.Raw.Length == 0)
+                    return false;
+                if (!ChatProtocol.TryParse(raw, false, out var header))
+                    return false;
+                turn.Initial = header;
+                if (!turn.Results.Any(r => r.Reply.Length > 0))
+                    dialogue.Answer = header.Raw;
+            }
+            else
+            {
+                var exchange = turn.Results.FirstOrDefault(x => x.Revision == revision && x.Reply.Length > 0);
+                if (exchange == null || !ChatProtocol.TryParse(raw, true, out var header))
+                    return false;
+                exchange.Reply = header.Raw;
+                if (ReferenceEquals(exchange, turn.Results.LastOrDefault(r => r.Reply.Length > 0)))
+                    dialogue.Answer = header.Raw;
+            }
+            var summary = GetSummary();
+            int index = Dialogues.IndexOf(dialogue);
+            if (summary != null && index >= 0)
+            {
+                int boundary = Dialogues.FindIndex(x => x.DialogueId == summary.ThroughDialogueId);
+                if (index <= boundary)
+                {
+                    Summaries.Remove(summary);
+                    var invalidatedIds = new HashSet<string>(StringComparer.Ordinal);
+                    var invalidatedTurnIds = new HashSet<string>(StringComparer.Ordinal);
+                    for (int i = 0; i <= boundary; i++)
+                    {
+                        Dialogues[i].IsActive = true;
+                        invalidatedIds.Add(Dialogues[i].DialogueId);
+                        if (Dialogues[i].Turn != null) invalidatedTurnIds.Add(Dialogues[i].Turn!.TurnId);
+                    }
+                    DiaryEntries.RemoveAll(x => x.SourceDialogueIds.Any(invalidatedIds.Contains)
+                        || x.SourceTurns.Any(invalidatedTurnIds.Contains));
+                }
+            }
+            Retrieval.Clear();
+            Checkpoint?.Invoke();
+            return true;
         }
     }
 

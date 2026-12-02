@@ -13,6 +13,8 @@ public sealed class ModelApiClient : IDisposable
     private readonly string url;
     private readonly string model;
     public long Tokens { get; private set; }
+    public long PromptTokens { get; private set; }
+    public long CompletionTokens { get; private set; }
     public long Requests { get; private set; }
     public Action<ModelApiTrace>? Trace { get; set; }
 
@@ -41,7 +43,15 @@ public sealed class ModelApiClient : IDisposable
             if (trace != null) { trace.StatusCode = (int)response.StatusCode; trace.Response = raw; }
             response.EnsureSuccessStatusCode();
             var result = JObject.Parse(raw);
-            Tokens += (result["usage"] as JObject)?["total_tokens"]?.Value<long?>() ?? 0;
+            if (result["usage"] is JObject usageObj)
+            {
+                long total = usageObj["total_tokens"]?.Value<long?>() ?? 0;
+                long prompt = usageObj["prompt_tokens"]?.Value<long?>() ?? usageObj["input_tokens"]?.Value<long?>() ?? 0;
+                long completion = usageObj["completion_tokens"]?.Value<long?>() ?? usageObj["output_tokens"]?.Value<long?>() ?? Math.Max(0, total - prompt);
+                Tokens += total;
+                PromptTokens += prompt;
+                CompletionTokens += completion;
+            }
             return result;
         }
         catch (Exception ex) { if (trace != null) trace.Error = ex.Message; throw; }
