@@ -79,12 +79,14 @@ namespace ChatVPet.ChatProcess
             ImportanceWeight_Plus = (float)important_plus;
         }
 
+        private string MemoryQuestion => Turn?.CompactQuestion(Question) ?? Question;
+
         [JsonIgnore]
-        public IEnumerable<string> KeyWords => MemoryAnswer.Length > 0 ? [Question, MemoryAnswer] : [Question];
+        public IEnumerable<string> KeyWords => MemoryAnswer.Length > 0 ? [MemoryQuestion, MemoryAnswer] : [MemoryQuestion];
         /// <summary>
         /// 记忆检索文本包括玩家原话、可采用的回答和历史宿主记录。
         /// </summary>
         [JsonIgnore]
-        public virtual IEnumerable<string> EmbeddingTexts => [Question, MemoryAnswer, .. HostEvidence];
+        public virtual IEnumerable<string> EmbeddingTexts => [MemoryQuestion, MemoryAnswer, .. HostEvidence];
     }
 }

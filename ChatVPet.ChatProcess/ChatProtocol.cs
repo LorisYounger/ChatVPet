@@ -315,17 +315,20 @@ public static class ChatProtocol
             $"輸入含 previousSummary（上次提要）與 dialogues（按 Sequence 排序的新增對話；Question 是主人原話，InitialAnswer/Answer/Callbacks 是桌寵對白，Observation 與 Receipts 是宿主紀錄）。只輸出 JSON 物件，含兩個非空字串欄位（沿用對話語言，各自不超過 {limit} 字）：\"diary\" 記錄這次新增的對話；\"summary\" 合併 previousSummary 與新事實，保留偏好、名稱更正、約定、時間、人物、進度與真正待辦，略去瑣事。" +
             "\n記錄原則：1) 主人的偏好、經歷與名稱更正以 Question 為準，新事實覆蓋舊事實；稱呼本來就來自宿主設定，別寫「主人未確認姓名」「名稱不一致待確認」之類的備註；" +
             "2) 遊戲寫操作以 Receipts 為準，某輪沒操作不影響之前已完成的紀錄；純查詢或閒聊不必記錄「無遊戲操作」「未購買」「無回執」等空待辦；" +
-            "3) 當輪 Answer 為空或補查沒命中時，保留 previousSummary 裡已有的事實。",
+            "3) 當輪 Answer 為空或補查沒命中時，保留 previousSummary 裡已有的事實；" +
+            "4) 接近字數上限時主動精簡舊細節，確保 summary 與 diary 均非空且嚴格不超過上限（純寒暄也簡短概括）。",
         English =>
             $"The input contains previousSummary (prior recap) and dialogues (new turns ordered by Sequence; Question is the owner's message, InitialAnswer/Answer/Callbacks are the pet's replies, and Observation/Receipts are host records). Output ONLY a JSON object with two non-empty string fields (in the conversation's language, each at most {limit} characters): \"diary\" covers only the new dialogues; \"summary\" merges previousSummary with new facts, keeping preferences, name corrections, promises, dates/times, people, progress, and real follow-ups while skipping trivia." +
             "\nGuidelines: 1) Treat Question as the source of truth for preferences, personal details, and name corrections, letting newer facts replace older ones; since owner titles come from host settings, skip meta-notes like \"owner name unconfirmed\" or \"naming mismatch pending\"; " +
             "2) Treat Receipts as the source of truth for game actions—turns without actions leave earlier completed receipts intact, and casual chats or lookups need no \"no game action\" or \"nothing purchased\" notes; " +
-            "3) An empty Answer or empty recall leaves existing facts in previousSummary intact.",
+            "3) An empty Answer or empty recall leaves existing facts in previousSummary intact; " +
+            "4) When approaching the character limit, condense older details so both \"summary\" and \"diary\" stay non-empty and strictly within the limit (even brief greetings should be summarized concisely).",
         _ =>
             $"输入含 previousSummary（上次提要）与 dialogues（按 Sequence 排序的新增对话；Question 是主人原话，InitialAnswer/Answer/Callbacks 是桌宠对白，Observation 与 Receipts 是宿主记录）。只输出 JSON 对象，含两个非空字符串字段（沿用对话语言，各自不超过 {limit} 字）：\"diary\" 记录这次新增的对话；\"summary\" 合并 previousSummary 与新事实，保留偏好、名称更正、约定、时间、人物、进度与真正待办，略去琐事。" +
             "\n记录原则：1) 主人的偏好、经历与名称更正以 Question 为准，新事实覆盖旧事实；称呼本来就来自宿主设置，别写“主人未确认姓名”“名称不一致待确认”之类的备注；" +
             "2) 游戏写操作以 Receipts 为准，某轮没操作不影响之前已完成的记录；纯查询或闲聊不必记录“无游戏操作”“未购买”“无回执”等空待办；" +
-            "3) 当轮 Answer 为空或补查没命中时，保留 previousSummary 里已有的事实。"
+            "3) 当轮 Answer 为空或补查没命中时，保留 previousSummary 里已有的事实；" +
+            "4) 接近字数上限时主动精简旧细节，确保 summary 和 diary 均非空且严格不超过上限（纯寒暄也简短概括）。"
     };
 
     public static string ToolNotePrefix(string? language = null) => NormalizeLanguage(language) switch

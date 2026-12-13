@@ -42,14 +42,15 @@ public partial class VPetChatProcess
         string directPluginId = "", bool hasAttachedImage = false)
     {
         if (control.ForceToStop) return;
-        CompressLegacyHistory();
-        CompressHistory();
+        bool summaryFailed = !CompressLegacyHistoryInternal();
+        if (!summaryFailed) summaryFailed = !CompressHistoryInternal(null);
         string? attemptedBoundary = null;
         while (!control.ForceToStop)
         {
             ChatTurn turn;
             ConversationSummary? summary;
             List<Dialogue> recent;
+            List<Dialogue> historyRecent;
             List<KnowledgeDataBase> knowledgePool;
             string boundary;
             lock (turnGate)
@@ -57,10 +58,12 @@ public partial class VPetChatProcess
                 if (control.ForceToStop) return;
                 summary = GetSummary();
                 recent = GetUncompressedHistory(summary);
+                historyRecent = SelectHistoryDialogues(recent);
                 if (MaxHistoryBeforeCompress <= 0)
                 {
-                    int skip = Math.Max(0, recent.Count - Math.Max(0, MaxHistoryCount));
-                    recent = recent.Skip(recent.Take(skip).TakeWhile(CanSummarize).Count()).ToList();
+                    int skip = Math.Max(0, historyRecent.Count - Math.Max(0, MaxHistoryCount));
+                    historyRecent = historyRecent.Skip(historyRecent.Take(skip).TakeWhile(CanSummarize).Count()).ToList();
+                    recent = historyRecent;
                 }
                 var prior = Dialogues.LastOrDefault()?.Turn;
                 turn = new ChatTurn
@@ -71,7 +74,7 @@ public partial class VPetChatProcess
                     Source = source, HostEvents = hostEvents,
                     DirectPluginId = directPluginId, HasAttachedImage = hasAttachedImage,
                     Summary = summary?.Text ?? "",
-                    History = Dialogue.Timeline(recent, compactHistory: true).Select(x => x.Message).ToList(),
+                    History = Dialogue.Timeline(historyRecent, compactHistory: true).Select(x => x.Message).ToList(),
                     DisplayedItems = prior?.DisplayedItems.Take(Math.Max(1, MaxCatalogItems)).ToList() ?? [],
                     OriginalDisplayedItems = prior?.DisplayedItems.Take(Math.Max(1, MaxCatalogItems)).ToList() ?? []
                 };
@@ -82,7 +85,8 @@ public partial class VPetChatProcess
             var fittedKnowledge = new List<string>();
             var fittedMemories = new List<(Dialogue Entry, string Text)>();
             int remaining = ContextCharacterBudget;
-            string knowledgeQuery = string.IsNullOrWhiteSpace(observation) ? message : message + "\n" + observation;
+            string baseQuery = turn.RetrievalQuery();
+            string knowledgeQuery = string.IsNullOrWhiteSpace(observation) ? baseQuery : baseQuery + "\n" + observation;
             foreach (var item in Retrieval.Select(knowledgeQuery, knowledgePool, MaxKnowledgeCount))
                 if (item.KnowledgeData.Length <= remaining)
                 {
@@ -105,14 +109,14 @@ public partial class VPetChatProcess
             turn.InitialInput = ChatProtocol.UserMessage(message, turn.State, turn.Reference, observation, summary: turn.Summary, language: turn.Language, events: turn.HostEvents);
             long available = (long)RequestCharacterLimit - turn.System.Length - turn.InitialInput.Length;
             if (RequestCharacterLimit <= 0 || available < 0 || MaxHistoryBeforeCompress <= 0 || SummaryAPIAskFunction == null
-                || attemptedBoundary == boundary || turn.History.Sum(m => (long)m.Content.Length) <= available)
+                || summaryFailed || attemptedBoundary == boundary || turn.History.Sum(m => (long)m.Content.Length) <= available)
             {
-                OnTurnPrepared?.Invoke(new TurnContextSnapshot(turn, summary, recent, fittedKnowledge, fittedMemories));
+                OnTurnPrepared?.Invoke(new TurnContextSnapshot(turn, summary, historyRecent, fittedKnowledge, fittedMemories));
                 RunTurn(turn, recent, used, respond, control);
                 return;
             }
             attemptedBoundary = boundary;
-            CompressHistory(available);
+            summaryFailed = !CompressHistoryInternal(available);
         }
     }
 
@@ -295,6 +299,21 @@ public partial class VPetChatProcess
             : "初答两次未满足对话协议，本轮没有执行操作。");
     }
 
+    // Keep normal conversation intact and retain at most the single latest trailing click turn
+    // so repeated pet clicks never accumulate into a self-reinforcing repetition loop.
+    private static List<Dialogue> SelectHistoryDialogues(List<Dialogue> recent)
+    {
+        if (recent.Count == 0) return [];
+        int trailingClickIndex = recent[^1].Turn?.IsClick == true ? recent.Count - 1 : -1;
+        var selected = new List<Dialogue>(recent.Count);
+        for (int i = 0; i < recent.Count; i++)
+        {
+            if (recent[i].Turn?.IsClick != true || i == trailingClickIndex)
+                selected.Add(recent[i]);
+        }
+        return selected;
+    }
+
     private List<Dialogue> SelectMemories(ChatTurn turn, int limit, List<Dialogue> recent)
     {
         if (limit <= 0) return [];
@@ -302,13 +321,14 @@ public partial class VPetChatProcess
         lock (turnGate)
         {
             candidates = Dialogues.Where(x => x.Turn?.TurnId != turn.TurnId && !recent.Contains(x))
+                .Where(x => x.Turn?.IsClick != true || (!turn.IsClick && x.HostEvidence.Any()))
                 .Where(x => x.Question != turn.Original || x.MemoryAnswer.Length > 0 || x.HostEvidence.Any())
                 .Concat(DiaryEntries.Where(x => x.IsActive))
                 .DistinctBy(x => (x.Question, x.MemoryAnswer, HostTurn: x.HostEvidence.Any() ? x.DialogueId : ""))
                 .ToList();
         }
         var selected = new List<Dialogue>();
-        foreach (var entry in Retrieval.Select(turn.Original, candidates, Math.Max(limit, Retrieval.CandidateCount)))
+        foreach (var entry in Retrieval.Select(turn.RetrievalQuery(), candidates, Math.Max(limit, Retrieval.CandidateCount)))
         {
             if (entry is DiaryEntry diary && recent.Concat(selected).Any(x => diary.SourceDialogueIds.Contains(x.DialogueId)
                 || x.Turn != null && diary.SourceTurns.Contains(x.Turn.TurnId))) continue;
@@ -324,7 +344,8 @@ public partial class VPetChatProcess
     {
         if (entry is DiaryEntry diary) return diary.ToContextLine();
         var (playerLabel, petLabel, hostLabel) = ChatProtocol.MemoryLabels(language);
-        string text = $"{entry.CreatedAt:yyyy-MM-dd HH:mm} {playerLabel}: {entry.Question}";
+        string question = entry.Turn?.CompactQuestion(entry.Question) ?? entry.Question;
+        string text = $"{entry.CreatedAt:yyyy-MM-dd HH:mm} {playerLabel}: {question}";
         if (entry.MemoryAnswer.Length > 0) text += $"; {petLabel}: " + entry.MemoryAnswer;
         string receipts = string.Join("; ", entry.HostEvidence);
         if (receipts.Length > 0) text += $"; {hostLabel}: " + receipts;

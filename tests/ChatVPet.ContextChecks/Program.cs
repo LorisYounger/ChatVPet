@@ -691,4 +691,128 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
     && !searchResultInput.Contains("操作判断") && !searchResultInput.Contains("判断已结束") && !searchResultInput.Contains("不是执行事实")
     && p.Dialogues[^1].Answer.Contains("15到22度"),
     "Delegated web_search executes, enforces per-turn cap, and feeds clean continuation input without finish noise");
+// Repeated clicks must not accumulate verbose click prompts into history or memory recall.
+{
+    var cp = NewProcess();
+    cp.MaxHistoryBeforeCompress = 24;
+    cp.MemoryLimit = 3;
+    int replySeq = 0;
+    cp.AIAPIAskFunction = (_, _, _) => new() { Reply = $"[expression:cheerful]\n回复{++replySeq}" };
+    cp.AIAPIEmbeddingFunction = inputs => inputs.Select(_ => new float[] { 1, 0 }).ToArray();
+    cp.AIAPIRerankFunction = (_, docs) => docs.Select(_ => 0.9f).ToArray();
+
+    cp.Ask("我在写代码", "", _ => { }, new());
+    for (int i = 1; i <= 4; i++)
+    {
+        string clickPrompt = $"[点击互动:主人点了你一下][台词参考:台词{i}][效果:好感+1]\n[提示:直接说一两句简短自然的口语回应，不要重复刚才说过的内容]";
+        cp.Ask(clickPrompt, "", _ => { }, new(), source: "click", hostEvents: i == 1 ? "主人买来给你用了 布丁" : "");
+    }
+    var fourthClick = cp.Dialogues[^1].Turn!;
+    Check(fourthClick.History.Count == 4
+        && fourthClick.History[0].Content == "我在写代码"
+        && fourthClick.History[2].Content == "[点击互动:主人点了你一下][效果:好感+1]"
+        && fourthClick.History[3].Content == "[expression:cheerful]\n回复4"
+        && fourthClick.History.All(m => !m.Content.Contains("[提示:") && !m.Content.Contains("[台词参考:")),
+        "Repeated clicks keep normal chat and only the latest compacted trailing click turn in history");
+    Check(string.IsNullOrEmpty(fourthClick.Reference),
+        "Click turns never recall earlier click turns into reference");
+
+    cp.Ask("刚才吃了什么", "", _ => { }, new());
+    var afterClickChat = cp.Dialogues[^1].Turn!;
+    Check(afterClickChat.History.Count == 4 && afterClickChat.History[2].Content == "[点击互动:主人点了你一下][效果:好感+1]",
+        "Immediate player turn after clicks still sees the latest compacted click reply");
+
+    cp.Ask("继续聊聊", "", _ => { }, new());
+    var laterChat = cp.Dialogues[^1].Turn!;
+    Check(laterChat.History.Count == 4 && laterChat.History.All(m => !m.Content.Contains("[点击互动:")),
+        "Older clicks before a later player turn are omitted from subsequent chat history");
+
+    // With MaxHistoryCount=0 (all turns eligible as memories), click turns with HostEvents stay recallable for player turns without hint noise.
+    cp.MaxHistoryBeforeCompress = 0;
+    cp.MaxHistoryCount = 0;
+    cp.Ask("还记得我买给你的布丁吗", "", _ => { }, new());
+    var recallFromClick = cp.Dialogues[^1].Turn!;
+    Check(recallFromClick.Reference.Contains("布丁") && !recallFromClick.Reference.Contains("[提示:") && !recallFromClick.Reference.Contains("[台词参考:"),
+        "Player turn can still recall host events captured on an earlier click turn without prompt hint boilerplate");
+    Check(ChatTurn.StripPromptHint("[点击互动:主人点了你一下][台词参考:你好]\n[提示:不要重复]") == "[点击互动:主人点了你一下][台词参考:你好]",
+        "StripPromptHint removes trailing hint directives cleanly");
+}
+// Summary compression repairs over-limit/empty/fenced outputs, caps backlog batch size, and avoids duplicate doomed retries.
+{
+    var sp = NewProcess();
+    sp.Language = "en";
+    sp.Dialogues.AddRange(Enumerable.Range(1, 4).Select(i => Entry(sp, "Bom dia Meg " + i)));
+    int calls = 0;
+    string secondUserPrompt = "";
+    sp.SummaryAPIAskFunction = (_, messages, _) =>
+    {
+        calls++;
+        if (calls == 1)
+            return new() { Reply = JsonConvert.SerializeObject(new { summary = new string('a', 2600), diary = "short diary" }) };
+        secondUserPrompt = messages[^1].Content;
+        return new() { Reply = "```json\n" + JsonConvert.SerializeObject(new { summary = "concise recap", diary = "concise diary" }) + "\n```" };
+    };
+    sp.CompressHistory();
+    Check(calls == 2 && secondUserPrompt.Contains("2600/2400") && sp.Summaries.Single().Text == "concise recap" && sp.DiaryEntries.Single().Answer == "concise diary" && sp.LastSummaryError == "",
+        "Over-limit summary repairs on retry with exact length feedback and tolerates markdown json fences");
+
+    sp = NewProcess();
+    sp.Language = "en";
+    sp.Dialogues.AddRange(Enumerable.Range(1, 4).Select(i => Entry(sp, "hi " + i)));
+    calls = 0;
+    sp.SummaryAPIAskFunction = (_, _, _) =>
+    {
+        calls++;
+        return calls == 1
+            ? new() { Reply = JsonConvert.SerializeObject(new { summary = "existing recap", diary = "" }) }
+            : Summary("repaired recap");
+    };
+    sp.CompressHistory();
+    Check(calls == 2 && sp.Summaries.Single().Text == "repaired recap" && sp.LastSummaryError == "",
+        "Empty diary output repairs on retry instead of deadlocking compression");
+
+    sp = NewProcess();
+    sp.RequestCharacterLimit = 48000;
+    sp.HistoryCharacterBudget = 8000;
+    sp.SummaryCharacterLimit = 2400;
+    sp.MaxHistoryBeforeCompress = 5;
+    sp.DiaryKeepRecentCount = 1;
+    sp.Dialogues.AddRange(Enumerable.Range(0, 30).Select(i => Entry(sp, $"turn-{i}-" + new string('p', 900))));
+    var batchLengths = new List<int>();
+    sp.SummaryAPIAskFunction = (system, messages, _) =>
+    {
+        batchLengths.Add(system.Length + messages[^1].Content.Length);
+        return Summary("batch recap " + batchLengths.Count);
+    };
+    sp.CompressHistory();
+    Check(batchLengths.Count >= 2 && batchLengths.All(len => len <= 16500),
+        "Large backlog splits into manageable summary batches instead of stuffing RequestCharacterLimit");
+
+    sp = NewProcess();
+    sp.RequestCharacterLimit = 4000;
+    sp.HistoryCharacterBudget = 2000;
+    sp.MaxHistoryBeforeCompress = 2;
+    sp.DiaryKeepRecentCount = 1;
+    sp.Dialogues.AddRange(Enumerable.Range(0, 6).Select(i => new Dialogue($"long-{i}-" + new string('x', 800), "[expression:gentle]\nanswer")
+    {
+        Turn = new()
+        {
+            Sequence = i + 1,
+            Original = $"long-{i}-" + new string('x', 800),
+            InitialInput = $"long-{i}-" + new string('x', 800),
+            Initial = new() { Raw = "[expression:gentle]\nanswer", Body = "answer", Expression = "gentle", Tags = ["expression"] },
+            OperationsFinished = true
+        }
+    }));
+    int failedSummaryCalls = 0;
+    sp.SummaryAPIAskFunction = (_, _, _) =>
+    {
+        failedSummaryCalls++;
+        return new() { Reply = JsonConvert.SerializeObject(new { summary = new string('z', 2500), diary = "ok" }) };
+    };
+    string caught = "";
+    try { Ask(sp, "Bom dia Meg"); } catch (InvalidOperationException ex) { caught = ex.Message; }
+    Check(failedSummaryCalls == 3 && caught.Contains("2500/2400"),
+        "Failed compression in Ask does not duplicate CompressHistory(available) and reports exact summary lengths");
+}
 Console.WriteLine($"{checks} context checks passed.");

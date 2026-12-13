@@ -50,8 +50,45 @@ public partial class ChatTurn
 
     internal long LastSequence => Results.LastOrDefault(r => r.Reply.Length > 0)?.Sequence ?? Sequence;
 
+    internal bool IsClick => string.Equals(Source, "click", StringComparison.OrdinalIgnoreCase);
+    internal bool IsProactive => string.Equals(Source, "proactive", StringComparison.OrdinalIgnoreCase);
+
+    public static string StripPromptHint(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        var kept = text.Replace("\r", "").Split('\n')
+            .Where(line => !line.TrimStart().StartsWith("[提示:", StringComparison.Ordinal))
+            .ToArray();
+        string cleaned = string.Join('\n', kept).Trim();
+        return cleaned.Length > 0 ? cleaned : text.Trim();
+    }
+
+    private static string ExtractBracketTag(string text, string tagName)
+    {
+        string prefix = "[" + tagName + ":";
+        int start = text.IndexOf(prefix, StringComparison.Ordinal);
+        if (start < 0) return "";
+        int end = text.IndexOf(']', start + prefix.Length);
+        return end > start ? text[start..(end + 1)] : "";
+    }
+
+    internal string CompactQuestion(string fallback = "")
+    {
+        string text = Original.Length > 0 ? Original : fallback;
+        if (IsClick)
+        {
+            string effect = ExtractBracketTag(text, "效果");
+            return effect.Length > 0 ? $"[点击互动:主人点了你一下]{effect}" : "[点击互动:主人点了你一下]";
+        }
+        if (IsProactive)
+            return StripPromptHint(text);
+        return text;
+    }
+
+    internal string RetrievalQuery() => IsClick || IsProactive ? StripPromptHint(Original) : Original;
+
     internal string HistoryInitialInput() =>
-        ChatProtocol.UserMessage(Original, State, observation: Observation, language: Language, events: HostEvents);
+        ChatProtocol.UserMessage(CompactQuestion(), State, observation: Observation, language: Language, events: HostEvents);
 
     internal string HistoryResultInput(ResultExchange result)
     {
