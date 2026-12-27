@@ -816,6 +816,36 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
     try { Ask(sp, "Bom dia Meg"); } catch (InvalidOperationException ex) { caught = ex.Message; }
     Check(failedSummaryCalls == 3 && caught.Contains("2500/2400"),
         "Failed compression in Ask does not duplicate CompressHistory(available) and reports exact summary lengths");
+
+    sp = NewProcess();
+    sp.MaxHistoryBeforeCompress = 2;
+    sp.DiaryKeepRecentCount = 1;
+    sp.HistoryCharacterBudget = 200;
+    sp.SummaryAPIAskFunction = (_, _, _) => Summary("bg recap");
+    Dialogue ModernEntry(int seq, string text) => new(text, "[expression:gentle]\nok")
+    {
+        Turn = new()
+        {
+            Sequence = seq,
+            Original = text,
+            InitialInput = text,
+            Initial = new() { Raw = "[expression:gentle]\nok", Body = "ok", Expression = "gentle", Tags = ["expression"] },
+            OperationsFinished = true
+        }
+    };
+    sp.Dialogues.Add(ModernEntry(1, "short-1"));
+    sp.Dialogues.Add(ModernEntry(2, "short-2"));
+    Check(!sp.NeedsHistoryCompression(), "NeedsHistoryCompression stays false at or below turn and character thresholds");
+    sp.Dialogues.Add(ModernEntry(3, "short-3"));
+    Check(sp.NeedsHistoryCompression(), "NeedsHistoryCompression returns true once uncompressed turns exceed threshold");
+    sp.CompressHistory();
+    Check(!sp.NeedsHistoryCompression(), "NeedsHistoryCompression clears immediately after compression");
+    sp.Dialogues.Add(ModernEntry(4, new string('字', 250)));
+    Check(sp.NeedsHistoryCompression(), "NeedsHistoryCompression triggers when character budget is exceeded");
+    sp.Dialogues.Clear();
+    sp.Summaries.Clear();
+    sp.Dialogues.Add(Entry(sp, "legacy-without-turn"));
+    Check(sp.NeedsHistoryCompression(), "NeedsHistoryCompression detects legacy turns without Turn metadata");
 }
 // v2 activity state formatting and ModelApiClient sampling/penalty serialization.
 {
@@ -893,5 +923,11 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
             "ModelApiClient.Observe serializes custom max_tokens and repetition penalties");
     }
     finally { listener.Stop(); }
+
+    Check(ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900,\"prompt_tokens_details\":{\"cached_tokens\":800}}}"), 1000, 900) == 800
+        && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900,\"prompt_cache_hit_tokens\":750}}"), 1000, 900) == 750
+        && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900},\"timings\":{\"cache_n\":600}}"), 1000, 900) == 600
+        && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":500,\"prompt_tokens\":400,\"prompt_tokens_details\":{\"cached_tokens\":999}}}"), 500, 400) == 400,
+        "ModelApiClient.ExtractCachedTokens supports OpenAI, DeepSeek, and llama.cpp fields with bounds clamping");
 }
 Console.WriteLine($"{checks} context checks passed.");

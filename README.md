@@ -12,7 +12,7 @@
 
 ### ChatVPet-qw4-96e-v2（推荐，当前最新）
 
-基于剪枝后的 `Qwen/Qwen4-35B-A3B`（40 层、每层 96 专家、每次激活 8 个），重点强化了长对话记忆、前情提要、日记检索、活动启停切换与回执核对，以简体中文为主并补充了部分繁体中文与英文对话。
+基于重新整理优化的训练集（补全历史上下文、按 `ChatVPet.ChatProcess` 真实逻辑构造长对话并补强活动切换、截屏与点击互动）与剪枝后的 `Qwen/Qwen4-35B-A3B` 底座（40 层、每层 96 专家、每次激活 8 个）训练。以简体中文为主，同时也支持繁体中文和英文对话（英文偶尔可能带出几个中文字）。
 
 | 仓库 | 格式与用途 | 推荐起步 |
 |---|---|---|
@@ -39,7 +39,7 @@ llama-server -m ChatVPet-qw4-96e-v2-Q5_K_M.gguf \
 | [LorisYounger/ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1) | 合并后的 BF16 权重（约 19.3 GB，4 个 Safetensors 分片） | 完整目录下载 |
 | [LorisYounger/ChatVPet-qw35-9B-v1-GGUF](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF) | 面向 llama.cpp / LM Studio 的量化版（Q5_K_M、Q6_K、Q4_K_M）与可选 F16 视觉投影 | **Q5_K_M**（6.19 GiB，纯文字版） |
 
-在插件设置页接入时，勾选“使用 ChatVPet 专用提示词”，插件会自动使用与模型包内 `system_prompt.txt` 一致的专用模板（[system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)）。详细评测指标、量化档对比、SHA-256 校验与看图参数见 [Release.md](Release.md) 及模型卡：[v2 BF16](docs/models/ChatVPet-qw4-96e-v2/README_zh.md) · [v2 GGUF](docs/models/ChatVPet-qw4-96e-v2-GGUF/README_zh.md) · [v1 BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [v1 GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)。
+在插件设置页接入时，勾选“使用 ChatVPet 专用提示词”，插件会自动使用与模型包内 `system_prompt.txt` 一致的专用模板（[system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)）。详细评测指标、量化档对比、SHA-256 校验与看图参数见 [Release.md](Release.md) 及模型卡：[v2 BF16](docs/models/ChatVPet-qw4-96e-v2/README.md) · [v2 GGUF](docs/models/ChatVPet-qw4-96e-v2-GGUF/README.md) · [v1 BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [v1 GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)。
 
 ## 对白与操作分工
 
@@ -70,7 +70,7 @@ llama-server -m ChatVPet-qw4-96e-v2-Q5_K_M.gguf \
 - **初代验证（2024-05-15）**：基于 ChatGLM-6B 训练 `ChatVPet_v0.11`，验证早期流程。
 - **框架重写（2026-11）**：完成 `ChatVPetProcess` 与桌宠插件重写，实现分离式协议、记忆检索、日记与累计前情提要、宿主回执与重启恢复。
 - **v1 模型发布（2026-11-24）**：发布基于 Qwen3.5-9B 的 `ChatVPet-qw35-9B-v1`（BF16 与 GGUF 量化版）。
-- **v2 模型发布（2026-12-27，当前阶段）**：发布基于剪枝 Qwen4-35B-A3B（96 专家 / Top-8）的 `ChatVPet-qw4-96e-v2`（BF16、GGUF 量化版及可选 F16 视觉投影），补齐长对话压缩提要、日记检索、活动启停切换与多语言支持。
+- **v2 模型发布（2026-12-27，当前阶段）**：基于重新整理优化的训练集与剪枝 Qwen4-35B-A3B（96 专家 / Top-8）发布 `ChatVPet-qw4-96e-v2`（BF16、GGUF 量化版及可选 F16 视觉投影），大幅改善长对话压缩提要、日记检索与活动启停切换。
 - **后续方向**：继续收集真实对话与玩家反馈，持续打磨日常陪伴感与多语言表现。
 
 ## 训练数据与许可

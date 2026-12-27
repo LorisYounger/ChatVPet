@@ -82,6 +82,29 @@ public partial class VPetChatProcess
     public void CompressHistory() => CompressHistoryInternal(null);
 
     /// <summary>
+    /// 判断当前未压缩历史是否已达到轮数、字符预算或旧版历史整理触发点。
+    /// </summary>
+    public bool NeedsHistoryCompression()
+    {
+        lock (turnGate)
+        {
+            if (SummaryAPIAskFunction == null) return false;
+            var previous = GetSummary();
+            var history = GetUncompressedHistory(previous);
+            if (history.Count == 0) return false;
+            if (history[0].Turn == null) return true;
+            if (MaxHistoryBeforeCompress <= 0) return false;
+            if (history.Count > MaxHistoryBeforeCompress) return true;
+            if (HistoryCharacterBudget > 0)
+            {
+                long size = history.Sum(x => x.ToMessages(compactHistory: true).Sum(t => (long)t.Content.Length));
+                if (size > HistoryCharacterBudget) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 将未压缩历史开头残留的旧版对话（Turn == null，不含新协议头）按批次全部整理为日记与前情提要，
     /// 避免旧版无抬头回复进入多轮上下文诱导模型丢失对话协议。
     /// </summary>

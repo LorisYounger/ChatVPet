@@ -15,6 +15,7 @@ public sealed class ModelApiClient : IDisposable
     public long Tokens { get; private set; }
     public long PromptTokens { get; private set; }
     public long CompletionTokens { get; private set; }
+    public long CachedTokens { get; private set; }
     public long Requests { get; private set; }
     public Action<ModelApiTrace>? Trace { get; set; }
 
@@ -48,9 +49,11 @@ public sealed class ModelApiClient : IDisposable
                 long total = usageObj["total_tokens"]?.Value<long?>() ?? 0;
                 long prompt = usageObj["prompt_tokens"]?.Value<long?>() ?? usageObj["input_tokens"]?.Value<long?>() ?? 0;
                 long completion = usageObj["completion_tokens"]?.Value<long?>() ?? usageObj["output_tokens"]?.Value<long?>() ?? Math.Max(0, total - prompt);
+                long cached = ExtractCachedTokens(result, total, prompt);
                 Tokens += total;
                 PromptTokens += prompt;
                 CompletionTokens += completion;
+                CachedTokens += cached;
             }
             return result;
         }
@@ -98,13 +101,18 @@ public sealed class ModelApiClient : IDisposable
         var response = Post("/chat/completions", body);
         var choice = response["choices"]?[0] ?? throw new InvalidDataException("Chat response has no choice.");
         var usage = response["usage"] as JObject;
+        long totalTokens = usage?["total_tokens"]?.Value<long?>() ?? 0;
+        long? promptTokens = usage?["prompt_tokens"]?.Value<long?>();
+        long? cachedTokens = TryExtractRawCachedTokens(response, out long rawCached)
+            ? ClampCachedTokens(rawCached, totalTokens, promptTokens ?? 0)
+            : null;
         var result = new VPetChatProcess.AIAPIAskResult
         {
             Reply = choice["message"]?["content"]?.Value<string>() ?? "",
             Completed = choice["finish_reason"]?.Value<string>() is "stop" or "tool_calls",
-            Tokens = usage?["total_tokens"]?.Value<long?>() ?? 0,
-            PromptTokens = usage?["prompt_tokens"]?.Value<long?>(),
-            CachedTokens = (usage?["prompt_tokens_details"] as JObject)?["cached_tokens"]?.Value<long?>()
+            Tokens = totalTokens,
+            PromptTokens = promptTokens,
+            CachedTokens = cachedTokens
         };
         foreach (var call in choice["message"]?["tool_calls"] ?? new JArray())
         {
@@ -294,6 +302,31 @@ public sealed class ModelApiClient : IDisposable
             lines.Add(string.Join("\n", parts));
         }
         return string.Join("\n\n", lines);
+    }
+
+    public static long ExtractCachedTokens(JObject response, long totalTokens, long promptTokens) =>
+        TryExtractRawCachedTokens(response, out long raw) ? ClampCachedTokens(raw, totalTokens, promptTokens) : 0;
+
+    private static bool TryExtractRawCachedTokens(JObject response, out long cachedTokens)
+    {
+        var usage = response["usage"] as JObject;
+        long? raw = (usage?["prompt_tokens_details"] as JObject)?["cached_tokens"]?.Value<long?>()
+            ?? usage?["prompt_cache_hit_tokens"]?.Value<long?>()
+            ?? (response["timings"] as JObject)?["cache_n"]?.Value<long?>();
+        if (raw.HasValue)
+        {
+            cachedTokens = raw.Value;
+            return true;
+        }
+        cachedTokens = 0;
+        return false;
+    }
+
+    private static long ClampCachedTokens(long rawCached, long totalTokens, long promptTokens)
+    {
+        if (rawCached <= 0) return 0;
+        long cap = promptTokens > 0 ? Math.Min(totalTokens, promptTokens) : totalTokens;
+        return cap > 0 ? Math.Min(rawCached, cap) : 0;
     }
 
     public void Dispose() => http.Dispose();

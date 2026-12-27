@@ -16,45 +16,47 @@ tags:
 
 # ChatVPet-qw4-96e-v2-GGUF
 
-[简体中文](README_zh.md)
+[English](README_en.md)
 
-GGUF quantizations of the v2 Lolis conversational model for *VPet Simulator* (*虚拟桌宠模拟器*), built for running locally with llama.cpp or LM Studio.
+这是《虚拟桌宠模拟器》萝莉斯 v2 对话模型的 GGUF 量化版，用来在本地通过 llama.cpp 或 LM Studio 跑桌宠聊天。
 
-All three quantizations come from the same merged [BF16 model](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2) (`Qwen4-35B-A3B` pruned to 96 experts / top-8 active / 40 layers). The main `.gguf` files are text-only and run standalone. If you want ChatVPet to look at screenshots directly and skip an external vision model call, you can optionally grab the shared `mmproj` file below.
+三个量化文件都来自同一份 [BF16 原模型](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2)。v2 一方面把整套训练集重新整理优化过一遍（补全历史聊天、日记、前情提要、引用和工具回执，按真实 `ChatVPet.ChatProcess` 逻辑构造长对话，并专门补强了活动启停切换、屏幕观察与点击互动），另一方面把底座升级为剪枝后的 `Qwen4-35B-A3B`（96 专家 / 每次激活 8 个 / 40 层），兼顾对话质量与生成速度。模型以简体中文为主，同时也支持繁体中文和英文对话（英文目前支持得还不够彻底，偶尔可能蹦出几个中文字）。
 
-Download your chosen `.gguf` file along with [system_prompt.txt](./system_prompt.txt) to get started.
+主文件只含文字权重，可以独立运行；如果想省掉一轮外部视觉模型、让 ChatVPet 自己直接看图，也可以按需再下载一份共用的 `mmproj` 视觉投影文件。
 
-## Which Quantization Should I Pick?
+下好对应档位的 `.gguf` 文件和 [system_prompt.txt](./system_prompt.txt) 就能直接用。
 
-Pick based on your GPU VRAM:
+## 选哪个量化版本
 
-- **16 GB+ VRAM**: Go straight for [Q6_K (31.70 GiB)](./ChatVPet-qw4-96e-v2-Q6_K.gguf). Practically indistinguishable from BF16 — 709/749 vs 710/749 on regression, with only `+0.00176` delta loss.
-- **12 GB VRAM**: Default to [Q5_K_M (24.25 GiB)](./ChatVPet-qw4-96e-v2-Q5_K_M.gguf). Uses 11.04 GiB VRAM at 8K context so all 40 compute layers fit on GPU, saves 7.45 GiB on disk vs Q6_K, and keeps long-dialogue and tool routing strong.
-- **10–12 GB tight VRAM / larger context**: Use [Q4_K_M (21.65 GiB)](./ChatVPet-qw4-96e-v2-Q4_K_M.gguf). Fits under 10 GiB VRAM and generates fastest, fine for casual chat, though screenshot and recall routing drop noticeably compared to Q5_K_M and Q6_K.
+先看显存大小：
 
-**Why are the files 22–32 GB if they only need 10–13 GB of VRAM?**  
-Qwen4 includes a large per-layer token embedding table (`per_layer_token_embd`, 13.1–20.3 GiB depending on quant). Because it is only a lookup table, offloading it to system RAM (`-ot 'per_layer_token_embd=CPU'`) lets all 40 transformer layers stay on GPU (`-ngl 99`) at full speed. Plan for 24–32 GB+ of system RAM.
+- **16 GB 及以上显存**：直接选 [Q6_K（31.70 GiB）](./ChatVPet-qw4-96e-v2-Q6_K.gguf)。跟原版 BF16 几乎没差，749 题只差 1 题，验证 loss 只多了 `+0.00176`。
+- **12 GB 显存**：默认选 [Q5_K_M（24.25 GiB）](./ChatVPet-qw4-96e-v2-Q5_K_M.gguf)。8K 上下文实测占 11.04 GiB 显存，刚好能把全部计算层放进显卡，文件比 Q6_K 省 7.45 GiB，长对话和工具路由都保持在高位。
+- **10–12 GB 显存紧张 / 想开更大上下文**：选 [Q4_K_M（21.65 GiB）](./ChatVPet-qw4-96e-v2-Q4_K_M.gguf)。显存压到 9.70 GiB、速度最快，日常闲聊没问题，但在截屏和查日记这类工具判断上会比 Q5_K_M / Q6_K 明显多错一些。
 
-### Benchmarks (RTX 5090 D, `-ngl 99 -ot 'per_layer_token_embd=CPU' -c 8192`)
+**为什么文件有 22–32 GB，显存却只要 10–13 GB？**  
+Qwen4 这个架构里有一张很大的每层词嵌入表（`per_layer_token_embd`，按档位占 13.1–20.3 GiB）。它只做查表，不吃算力，启动时把它放到内存（`-ot 'per_layer_token_embd=CPU'`），剩下全部 40 层塞进 GPU（`-ngl 99`）就能满速跑。内存方面建议机器有 24–32 GB 以上。
 
-| Quant | File Size | Measured VRAM (c=8192) | Gen Speed (tg128) | Val Loss ↓ (ΔBF16) | Total Passed | Core (/464) | Long L0–L6 (/140) | Stress (/145) |
+### 实测对比（RTX 5090 D，`-ngl 99 -ot 'per_layer_token_embd=CPU' -c 8192`）
+
+| 版本 | 文件大小 | 实测显存 (c=8192) | 生成速度 (tg128) | 验证 loss ↓ (ΔBF16) | 桌宠回归总通过 | 核心路由 (/464) | 长对话 L0–L6 (/140) | 专项长文 (/145) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Q6_K](./ChatVPet-qw4-96e-v2-Q6_K.gguf) | 31.70 GiB | 12,770 MiB (12.47 GiB) | 172.3 t/s | 1.66893 (+0.00176) | 709/749 | 441/464 | 136/140 | 132/145 |
 | [Q5_K_M](./ChatVPet-qw4-96e-v2-Q5_K_M.gguf) | 24.25 GiB | 11,308 MiB (11.04 GiB) | 148.0 t/s | 1.67466 (+0.00749) | 699/749 | 435/464 | 135/140 | 129/145 |
 | [Q4_K_M](./ChatVPet-qw4-96e-v2-Q4_K_M.gguf) | 21.65 GiB | 9,934 MiB (9.70 GiB) | 185.5 t/s | 1.69089 (+0.02371) | 682/749 | 425/464 | 132/140 | 125/145 |
-| HF-BF16 (base) | 66.8 GiB | — | — | 1.66717 (0.00000) | 710/749 | 443/464 | 138/140 | 129/145 |
+| HF-BF16（原模型） | 66.8 GiB | — | — | 1.66717 (0.00000) | 710/749 | 443/464 | 138/140 | 129/145 |
 
-A few practical notes on the differences:
+几点补充差异：
 
-- **Q6_K**: Matches BF16 character-for-character on 49.0% of the 749 prompts, hitting `18/20` on core `[screenshot]` routing and `16/16` on `[recall]`.
-- **Q5_K_M**: Scores `135/140` on L0–L6 long conversations with `0/56` unnecessary recall triggers and zero truncations on the 464 core cases.
-- **Q4_K_M**: Passes `80/80` C# protocol checks on the style panel with zero truncations, but core `[screenshot]` drops to `10/20`, `[recall]` to `11/16`, and compressed long chats occasionally skip a screenshot request and guess what's on screen.
+- **Q6_K**：749 题里有 49.0% 的回答和 BF16 一字不差，核心截屏路由 `18/20`、查日记 `16/16`。
+- **Q5_K_M**：长对话 L0–L6 拿到 `135/140`，已知答案时 `0/56` 乱查日记，464 道核心题 `0` 截断。
+- **Q4_K_M**：80 题风格抽检 `80/80` 通过协议校验且无截断，但核心截屏路由掉到 `10/20`、查日记掉到 `11/16`，压缩长对话里偶发漏发截屏请求、直接猜画面。
 
-Validation loss is measured on the fixed 1,462-dialogue dev set (484 multi-turn dialogues, 36,710 assistant target tokens) with 95% paired bootstrap intervals in [loss-report.json](./loss-report.json). Regression runs all 749 cases at `temperature=0`, `max_new_tokens=160` and validates every reply with the real C# `ChatProtocol.TryParse` (per-suite metrics in [evaluation.json](./evaluation.json)).
+验证 loss 在固定的 1,462 条验证对话（含 484 条多轮对话、36,710 个回复 token）上统计，只算萝莉斯回复部分，带 95% paired bootstrap 区间（见 [loss-report.json](./loss-report.json)）。回归测试在 `temperature=0`、`max_new_tokens=160` 下跑完 749 题，并过了一遍真实的 C# `ChatProtocol.TryParse` 校验（逐组数据见 [evaluation.json](./evaluation.json)）。
 
-## Running Locally
+## 怎么跑起来
 
-Requires a llama.cpp or LM Studio build that supports the `qwen4exp` architecture. Start a local OpenAI-compatible server from the model folder:
+需要支持 `qwen4exp` 架构的新版 llama.cpp 或 LM Studio。在模型目录下用 `llama-server` 启动本地接口：
 
 ```sh
 llama-server -m ChatVPet-qw4-96e-v2-Q5_K_M.gguf \
@@ -63,41 +65,41 @@ llama-server -m ChatVPet-qw4-96e-v2-Q5_K_M.gguf \
   --jinja --reasoning off --repeat-penalty 1.08
 ```
 
-On 16 GB+ GPUs, swap the filename for `ChatVPet-qw4-96e-v2-Q6_K.gguf`. If you run `Q4_K_M` purely on CPU and hit an instruction-set crash during weight repacking, append `-nr` (`--no-repack`).
+显存 16 GB 以上把文件名换成 `ChatVPet-qw4-96e-v2-Q6_K.gguf` 即可。如果用纯 CPU 跑 `Q4_K_M` 遇到指令集重排崩溃，命令末尾加一个 `-nr`（`--no-repack`）。
 
-When calling `/v1/chat/completions`, put the contents of `system_prompt.txt` into the first `system` message and use the embedded Jinja chat template.
+调用 `/v1/chat/completions` 时，把 `system_prompt.txt` 填到第一条 `system` 消息里，模板直接用模型自带的 Jinja 模板。
 
-- **Recommended chat settings**: `temperature=0.7`, `top_p=0.9`, `repeat_penalty=1.08` (or `frequency_penalty=0.2`), `max_tokens=512` (prevents rare repetition loops on long answers).
-- **Reproducing the benchmark table**: `temperature=0`, `max_tokens=160`.
+- **日常聊天推荐参数**：`temperature=0.7`、`top_p=0.9`、`repeat_penalty=1.08`（或 `frequency_penalty=0.2`）、`max_tokens=512`（能避免极少数长回答出现复读）。
+- **复现上表测试分数**：`temperature=0`、`max_tokens=160`。
 
-Measured memory & throughput on RTX 5090 D (`-ngl 99 -ot 'per_layer_token_embd=CPU' -c 8192`):
+在 RTX 5090 D 上，`-ngl 99 -ot 'per_layer_token_embd=CPU' -c 8192` 下各档实测资源占用与吞吐：
 
-- **Q6_K**: `12,770 MiB` VRAM (`11,296 MiB` weights + KV/compute), `20.27 GiB` CPU mmap PLE table, `pp512` `4983 t/s`, `tg128` `172.3 t/s`
-- **Q5_K_M**: `11,308 MiB` VRAM (`9,835 MiB` weights + KV/compute), `14.31 GiB` CPU mmap PLE table, `pp512` `5417 t/s`, `tg128` `148.0 t/s`
-- **Q4_K_M**: `9,934 MiB` VRAM (`8,460 MiB` weights + KV/compute), `13.11 GiB` CPU mmap PLE table, `pp512` `5008 t/s`, `tg128` `185.5 t/s`
+- **Q6_K**：显存 `12,770 MiB`（权重 `11,296 MiB` + KV/缓冲），内存 mmap 表 `20.27 GiB`，`pp512` `4983 t/s`，`tg128` `172.3 t/s`
+- **Q5_K_M**：显存 `11,308 MiB`（权重 `9,835 MiB` + KV/缓冲），内存 mmap 表 `14.31 GiB`，`pp512` `5417 t/s`，`tg128` `148.0 t/s`
+- **Q4_K_M**：显存 `9,934 MiB`（权重 `8,460 MiB` + KV/缓冲），内存 mmap 表 `13.11 GiB`，`pp512` `5008 t/s`，`tg128` `185.5 t/s`
 
-Sample output (player asks Lolis to stop studying and play a game, `Q5_K_M`):
+实测回复示例（玩家说“别学习了，陪我打游戏吧”，`Q5_K_M` 输出）：
 
 ```text
 [delegate][expression:cheerful]
 好呀，我先把学习停下，这就切到游戏界面。
 ```
 
-The first line holds control tags parsed by VPet (`[delegate]`, `[recall]`, `[screenshot]`, `[animation]`, `[quit]`, `[expression:...]`); the second line onward is shown in the speech bubble.
+第一行标签由桌宠解析，用来切表情或触发宿主操作（`[delegate]`、`[recall]`、`[screenshot]`、`[animation]`、`[quit]`），第二行开始才是气泡里显示给玩家的话。
 
-## Optional: Direct Vision Input (`mmproj`)
+## 可选：让 ChatVPet 自己看图
 
-Running text-only saves ~1.2 GiB of VRAM by letting the host's external vision model describe screenshots as text. If you'd rather send images straight to ChatVPet and skip that extra vision hop, download the shared [vision projector (858 MiB)](./mmproj-ChatVPet-qw4-96e-v2-F16.gguf) and append it to the `llama-server` command:
+默认走纯文字版能省下约 1.2 GiB 显存，看图交给宿主侧视觉模型转文字再喂给萝莉斯。如果你想省掉一轮单独的视觉模型调用、直接把截图发给 ChatVPet，可以额外下载三档共用的 [视觉投影（858 MiB）](./mmproj-ChatVPet-qw4-96e-v2-F16.gguf)，并在上面的启动命令末尾加上：
 
 ```sh
 --mmproj mmproj-ChatVPet-qw4-96e-v2-F16.gguf
 ```
 
-Measured on RTX 5090 D with `Q5_K_M` (`-c 8192`): text-only uses `11,308 MiB` VRAM, offloading `mmproj` to GPU brings peak VRAM to `12,534 MiB` (`+1,226 MiB`), and adding `--no-mmproj-offload` moves the vision encoder to CPU, bringing VRAM right back down to `11,318 MiB` so 12 GB GPUs stay comfortable. On the test image, all three quantizations paired with this `mmproj` correctly read the number `731`, the red square on the left, and the blue circle on the right while keeping the VPet protocol header.
+在 RTX 5090 D 上实测 `Q5_K_M`（`-c 8192`）：纯文字占 `11,308 MiB` 显存，额外把 `mmproj` 放到 GPU 后峰值显存升至 `12,534 MiB`（多占 `1,226 MiB`）；如果是 12 GB 显卡，再补一个 `--no-mmproj-offload` 把视觉编码器放到 CPU 上跑，显存会回落到 `11,318 MiB`，几乎不挤占主模型显存。在测试图上，三个量化档搭配这份 `mmproj` 都能直接读出中间的数字 731、左边的红色方块和右边的蓝色圆球，并按桌宠协议回复。
 
-## VPet Integration & Notes
+## 接入桌宠与注意事项
 
-- In the VPet plugin settings, enable **"Use ChatVPet Dedicated Prompt"** ("使用 ChatVPet 专用提示词") with [system_prompt.txt](./system_prompt.txt). Source code and integration guide: [LorisYounger/ChatVPet](https://github.com/LorisYounger/ChatVPet).
-- Keeping a separate general tool-calling model for price checks, purchases, and feeding is still recommended; for screenshots you can choose either an external vision model or the optional `mmproj` above.
-- Making small mistakes is just part of being Lolis (occasional arithmetic slips, or a few Chinese characters showing up in English replies — around 5–6 out of 48 English test prompts).
-- Verify your downloads with `sha256sum -c SHA256SUMS` ([SHA256SUMS](./SHA256SUMS) · [Apache 2.0](./LICENSE)).
+- 在 ChatVPet 插件设置里勾选“使用 ChatVPet 专用提示词”，使用与本目录 [system_prompt.txt](./system_prompt.txt) 一致的提示词即可。处理库与插件见 [LorisYounger/ChatVPet](https://github.com/LorisYounger/ChatVPet)。
+- 查价、购买、喂食等游戏操作仍建议配一个独立的通用模型负责工具调用，ChatVPet 只管对白和发标签；看图则可按显存情况选择外部视觉模型或加载上面的 `mmproj`。
+- 萝莉斯犯错也是很正常的嘛（偶尔算错账，英文聊天偶发带出几个中文字，48 题约 5–6 题）。
+- 下载完成后可运行 `sha256sum -c SHA256SUMS` 核对完整性，详见 [SHA256SUMS](./SHA256SUMS) · [Apache 2.0](./LICENSE)。

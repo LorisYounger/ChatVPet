@@ -12,7 +12,7 @@ The latest model **ChatVPet-qw4-96e-v2** (alongside the lighter **ChatVPet-qw35-
 
 ### ChatVPet-qw4-96e-v2 (Recommended, Latest)
 
-Fine-tuned from a pruned `Qwen/Qwen4-35B-A3B` backbone (40 layers, 96 routed experts per layer, 8 active per token), with long-conversation training built from the real `ChatVPet.ChatProcess` format covering rolling recaps, diary recall, mid-chat corrections, activity switching, and receipt verification. Primarily Simplified Chinese, with added Traditional Chinese and English samples.
+Trained on a rebuilt and thoroughly cleaned dataset (restored full context, long conversations built directly from `ChatVPet.ChatProcess`, and reinforced activity switching, screenshots, and click interactions) paired with a pruned `Qwen/Qwen4-35B-A3B` MoE backbone (40 layers, 96 routed experts per layer, 8 active per token). Primarily Simplified Chinese, with working support for Traditional Chinese and English (English replies may occasionally mix in a few Chinese characters).
 
 | Repository | Format & Use Case | Recommended Start |
 |---|---|---|
@@ -39,7 +39,7 @@ If your GPU has under 10 GB VRAM or under 24 GB system RAM, the dense 9B v1 rele
 | [LorisYounger/ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1) | Merged BF16 weights (~19.3 GB across 4 Safetensors shards) | Full repository |
 | [LorisYounger/ChatVPet-qw35-9B-v1-GGUF](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF) | Quantized GGUF builds (`Q5_K_M`, `Q6_K`, `Q4_K_M`) plus optional F16 `mmproj` | **Q5_K_M** (6.19 GiB, text-only) |
 
-When connecting from the VPet plugin, enable **"Use ChatVPet Dedicated Prompt"** ("使用 ChatVPet 专用提示词") in settings so the plugin renders the matching prompt template ([system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)). For benchmarks, quantization comparisons, SHA-256 checksums, and vision setup, see [Release.md](Release.md) and the model cards ([v2 BF16](docs/models/ChatVPet-qw4-96e-v2/README.md) · [v2 GGUF](docs/models/ChatVPet-qw4-96e-v2-GGUF/README.md) · [v1 BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [v1 GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)).
+When connecting from the VPet plugin, enable **"Use ChatVPet Dedicated Prompt"** ("使用 ChatVPet 专用提示词") in settings so the plugin renders the matching prompt template ([system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)). For benchmarks, quantization comparisons, SHA-256 checksums, and vision setup, see [Release.md](Release.md) and the model cards ([v2 BF16](docs/models/ChatVPet-qw4-96e-v2/README_en.md) · [v2 GGUF](docs/models/ChatVPet-qw4-96e-v2-GGUF/README_en.md) · [v1 BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [v1 GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)).
 
 ## Architecture: Dialogue & Tool Separation
 
@@ -70,7 +70,7 @@ Open [ChatVPet.sln](ChatVPet.sln) in Visual Studio to build and develop.
 - **Early Prototype (`ChatVPet_v0.11`, 2024-05-15)**: Initial ChatGLM-6B experiment on early data.
 - **Framework Rewrite (2026-11)**: Rewrote `ChatVPetProcess` and the VPet plugin with separated dialogue/tool roles, memory retrieval, diary/recap compression, and receipt recovery.
 - **v1 Model Release (`ChatVPet-qw35-9B-v1`, 2026-11-24)**: Published Qwen3.5-9B-based BF16 and GGUF weights on Hugging Face.
-- **v2 Model Release (`ChatVPet-qw4-96e-v2`, 2026-12-27 — Current)**: Published pruned Qwen4-35B-A3B (96 experts / top-8) BF16, GGUF quantizations, and optional F16 `mmproj`, with full long-conversation recap/diary memory, activity control, and expanded language coverage.
+- **v2 Model Release (`ChatVPet-qw4-96e-v2`, 2026-12-27 — Current)**: Published `ChatVPet-qw4-96e-v2` (BF16, GGUF quantizations, and optional F16 `mmproj`) trained on the rebuilt dataset atop pruned Qwen4-35B-A3B (96 experts / top-8), with major improvements to long-conversation recap/diary memory and activity control.
 - **Next**: Continue gathering real opt-in chats and player feedback to refine daily companionship and multilingual quality.
 
 ## Training Data & Licenses
