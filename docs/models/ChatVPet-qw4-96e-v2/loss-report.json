@@ -1,0 +1,108 @@
+{
+  "dataset": "chatvpet-v2-bf16-1 dev, 1,462 fixed dialogues with original system messages (dev-rows-4096.pt)",
+  "dev_rows_digest": "c42fb58c2271c91849e62ea6f5c13833f6aca81bf087435d0589e312fd60a0c1",
+  "packed_input_sha256": "29d700c615c2eedc53db00c1c3dff018eea0f4f4f4db4cc272245622c26a9638",
+  "dialogues": 1462,
+  "multi_turn_dialogues": 484,
+  "input_tokens": 1142700,
+  "assistant_target_tokens": 36710,
+  "cutoff": 4096,
+  "max_observed_length": 2883,
+  "template": "qwen4_nothink",
+  "llama_cpp_commit": "b81c99b479d4c24e5eeca10de99032ebd343ef8f",
+  "gguf_offload": "-ngl 99 -ot per_layer_token_embd=CPU",
+  "models": {
+    "HF-BF16": {
+      "loss_per_assistant_token": 1.667172,
+      "perplexity": 5.297164,
+      "delta_loss_from_hf_bf16": 0.0,
+      "paired_bootstrap_delta_95pct": [
+        0.0,
+        0.0
+      ],
+      "mean_per_dialogue_loss": 1.485797,
+      "multi_turn_dialogue_loss": 1.697511,
+      "multi_turn_token_loss": 1.872086,
+      "source": "ChatVPet-qw4-96e-v2 (patch1000-20261226/step-000046)"
+    },
+    "Q6_K": {
+      "loss_per_assistant_token": 1.668927,
+      "perplexity": 5.306471,
+      "delta_loss_from_hf_bf16": 0.001755,
+      "paired_bootstrap_delta_95pct": [
+        6.8e-05,
+        0.003408
+      ],
+      "mean_per_dialogue_loss": 1.487302,
+      "multi_turn_dialogue_loss": 1.69947,
+      "multi_turn_token_loss": 1.87461,
+      "file": "ChatVPet-qw4-96e-v2-Q6_K.gguf",
+      "bytes": 34033587104,
+      "size_gib": 31.7,
+      "vram_c8192_mib": 12770,
+      "vram_c8192_gib": 12.47,
+      "gpu_weights_mib": 11296.21,
+      "cpu_ple_mmap_gib": 20.27,
+      "bench_pp512_ts": 4983.38,
+      "bench_pp2048_ts": 5588.02,
+      "bench_tg128_ts": 172.35
+    },
+    "Q5_K_M": {
+      "loss_per_assistant_token": 1.674659,
+      "perplexity": 5.336974,
+      "delta_loss_from_hf_bf16": 0.007487,
+      "paired_bootstrap_delta_95pct": [
+        0.00499,
+        0.009952
+      ],
+      "mean_per_dialogue_loss": 1.491003,
+      "multi_turn_dialogue_loss": 1.708305,
+      "multi_turn_token_loss": 1.884534,
+      "file": "ChatVPet-qw4-96e-v2-Q5_K_M.gguf",
+      "bytes": 26033961888,
+      "size_gib": 24.25,
+      "vram_c8192_mib": 11308,
+      "vram_c8192_gib": 11.04,
+      "gpu_weights_mib": 9835.24,
+      "cpu_ple_mmap_gib": 14.31,
+      "bench_pp512_ts": 5417.37,
+      "bench_pp2048_ts": 3615.38,
+      "bench_tg128_ts": 147.99
+    },
+    "Q4_K_M": {
+      "loss_per_assistant_token": 1.690886,
+      "perplexity": 5.424286,
+      "delta_loss_from_hf_bf16": 0.023715,
+      "paired_bootstrap_delta_95pct": [
+        0.020003,
+        0.027551
+      ],
+      "mean_per_dialogue_loss": 1.505948,
+      "multi_turn_dialogue_loss": 1.731001,
+      "multi_turn_token_loss": 1.904414,
+      "file": "ChatVPet-qw4-96e-v2-Q4_K_M.gguf",
+      "bytes": 23248538528,
+      "size_gib": 21.65,
+      "vram_c8192_mib": 9934,
+      "vram_c8192_gib": 9.7,
+      "gpu_weights_mib": 8460.2,
+      "cpu_ple_mmap_gib": 13.11,
+      "bench_pp512_ts": 5007.74,
+      "bench_pp2048_ts": 5870.29,
+      "bench_tg128_ts": 185.48
+    }
+  },
+  "vision_projector": {
+    "file": "mmproj-ChatVPet-qw4-96e-v2-F16.gguf",
+    "bytes": 899283008,
+    "size_mib": 857.62,
+    "sha256": "d0cf2b5e4d2a050d617a60e1c9abb7d60c02441183f708f13e2b5051acc510ad",
+    "q5_k_m_c8192_gpu_mmproj_peak_mib": 12534,
+    "q5_k_m_c8192_cpu_mmproj_peak_mib": 11318,
+    "shared_by": [
+      "ChatVPet-qw4-96e-v2-Q6_K.gguf",
+      "ChatVPet-qw4-96e-v2-Q5_K_M.gguf",
+      "ChatVPet-qw4-96e-v2-Q4_K_M.gguf"
+    ]
+  }
+}

@@ -19,7 +19,8 @@ public partial class CVPPlugin
 {
     private HostReceipt ObserveScreenshot(ChatTurn turn)
     {
-        if (OpenAIConfig?.ScreenshotEnabled != true || toolApi == null) return new HostReceipt { Status = "skipped", Facts = "未启用截图或未配置视觉操作 API。" };
+        if (OpenAIConfig?.ScreenshotEnabled != true || ResolveVisionApi(out _) == null)
+            return new HostReceipt { Status = "skipped", Facts = "未启用截图或未配置视觉 API。" };
         byte[] bytes;
         if (OpenAIConfig.ScreenshotScope == "screen")
         {
@@ -41,7 +42,7 @@ public partial class CVPPlugin
                 using var stream = new MemoryStream(); encoder.Save(stream); return stream.ToArray();
             });
         }
-        string observation = toolApi.Observe(turn.Original, bytes, "image/png");
+        string observation = RunVisionObserve(turn.Original, bytes, "image/png");
         return new HostReceipt { Status = "observed", Facts = observation };
     }
 

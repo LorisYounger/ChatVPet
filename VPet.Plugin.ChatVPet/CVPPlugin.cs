@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
+using VPet_Simulator.Core;
 using VPet_Simulator.Windows.Interface;
 
 namespace VPet.Plugin.ChatVPet;
@@ -128,6 +129,7 @@ public partial class CVPPlugin : MainPlugin
             OpenAIConfig!.Model = chat;
             OpenAIConfig.ToolModel = tool;
             OpenAIConfig.UseChatVPetPrompt = (bool?)settings["UseChatVPetPrompt"] == true;
+            if ((bool?)settings["UseChatVPetVision"] is bool visionByChatVPet) OpenAIConfig.UseChatVPetVision = visionByChatVPet;
             if ((string?)settings["EmbeddingModel"] is string embedding) OpenAIConfig.EmbeddingModel = embedding;
             MW.Save();
             ConfigureModels();
@@ -150,9 +152,23 @@ public partial class CVPPlugin : MainPlugin
         ChatProtocol.RenderSystem(MW.Core.Save!.Name, MW.Core.Save!.HostName,
             useChatVPetPrompt ?? OpenAIConfig?.UseChatVPetPrompt == true, CurrentLanguage);
 
+    private string ResolveCurrentActivity()
+    {
+        string lang = ChatProtocol.NormalizeLanguage(CurrentLanguage);
+        return MW.Main.State switch
+        {
+            Main.WorkingState.Work => !string.IsNullOrWhiteSpace(MW.Main.NowWork?.NameTrans)
+                ? MW.Main.NowWork.NameTrans
+                : (MW.Main.NowWork?.Name ?? (lang == ChatProtocol.English ? "Working" : "工作")),
+            Main.WorkingState.Sleep => lang == ChatProtocol.English ? "Sleeping" : (lang == ChatProtocol.TraditionalChinese ? "睡覺" : "睡觉"),
+            Main.WorkingState.Travel => lang == ChatProtocol.English ? "Traveling" : "旅行",
+            _ => lang == ChatProtocol.English ? "Idle" : (lang == ChatProtocol.TraditionalChinese ? "空閒" : "空闲")
+        };
+    }
+
     public string SampleState() =>
         ChatProtocol.FormatState(DateTime.Now, MW.Set.EnableFunction, MW.Core.Save!.Mode.ToString(),
-            MW.Core.Save!.Likability, CurrentLanguage, MW.Core.Save!.HostName);
+            MW.Core.Save!.Likability, CurrentLanguage, MW.Core.Save!.HostName, ResolveCurrentActivity());
 
     public override void Save()
     {

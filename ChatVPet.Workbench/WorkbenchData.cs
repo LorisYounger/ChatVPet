@@ -5,7 +5,7 @@ namespace ChatVPet.Workbench;
 
 public sealed class WorkbenchDefaults
 {
-    public string Config { get; set; } = "ChatVPetProcess.Qw35-v1.Settings.json";
+    public string Config { get; set; } = "ChatVPetProcess.Qw4-v2.Settings.json";
     public string ModDirectory { get; set; } = "";
     public string SaveFile { get; set; } = "";
 }

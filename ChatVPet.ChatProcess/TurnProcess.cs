@@ -42,8 +42,14 @@ public partial class VPetChatProcess
         string directPluginId = "", bool hasAttachedImage = false)
     {
         if (control.ForceToStop) return;
-        bool summaryFailed = !CompressLegacyHistoryInternal();
-        if (!summaryFailed) summaryFailed = !CompressHistoryInternal(null);
+        bool isAutoTurn = string.Equals(source, "click", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(source, "proactive", StringComparison.OrdinalIgnoreCase);
+        bool summaryFailed = isAutoTurn;
+        if (!isAutoTurn)
+        {
+            summaryFailed = !CompressLegacyHistoryInternal();
+            if (!summaryFailed) summaryFailed = !CompressHistoryInternal(null);
+        }
         string? attemptedBoundary = null;
         while (!control.ForceToStop)
         {
@@ -58,7 +64,7 @@ public partial class VPetChatProcess
                 if (control.ForceToStop) return;
                 summary = GetSummary();
                 recent = GetUncompressedHistory(summary);
-                historyRecent = SelectHistoryDialogues(recent);
+                historyRecent = SelectHistoryDialogues(recent, source);
                 if (MaxHistoryBeforeCompress <= 0)
                 {
                     int skip = Math.Max(0, historyRecent.Count - Math.Max(0, MaxHistoryCount));
@@ -299,19 +305,73 @@ public partial class VPetChatProcess
             : "初答两次未满足对话协议，本轮没有执行操作。");
     }
 
-    // Keep normal conversation intact and retain at most the single latest trailing click turn
-    // so repeated pet clicks never accumulate into a self-reinforcing repetition loop.
-    private static List<Dialogue> SelectHistoryDialogues(List<Dialogue> recent)
+    // Keep normal conversation intact. For auto turns (click/proactive), exclude prior auto turns
+    // so the model never echoes its own previous idle/click bubbles. For normal player turns,
+    // retain at most the single latest visible trailing auto turn so immediate follow-ups stay coherent.
+    private static List<Dialogue> SelectHistoryDialogues(List<Dialogue> recent, string currentSource = "")
     {
         if (recent.Count == 0) return [];
-        int trailingClickIndex = recent[^1].Turn?.IsClick == true ? recent.Count - 1 : -1;
-        var selected = new List<Dialogue>(recent.Count);
-        for (int i = 0; i < recent.Count; i++)
+        bool currentIsAuto = string.Equals(currentSource, "click", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(currentSource, "proactive", StringComparison.OrdinalIgnoreCase);
+        var visible = recent.Where(d => d.Turn?.IsSuppressed != true).ToList();
+        if (visible.Count == 0) return [];
+        int trailingAutoIndex = !currentIsAuto && visible[^1].Turn?.IsAuto == true ? visible.Count - 1 : -1;
+        var selected = new List<Dialogue>(visible.Count);
+        for (int i = 0; i < visible.Count; i++)
         {
-            if (recent[i].Turn?.IsClick != true || i == trailingClickIndex)
-                selected.Add(recent[i]);
+            bool isAuto = visible[i].Turn?.IsAuto == true;
+            if (!isAuto || i == trailingAutoIndex)
+                selected.Add(visible[i]);
         }
         return selected;
+    }
+
+    public bool IsRecentAutoDuplicate(string? body, int window = 6, string? excludeTurnId = null)
+    {
+        string target = NormalizeAutoText(body);
+        if (target.Length == 0 || window <= 0) return false;
+        lock (turnGate)
+        {
+            int checkedCount = 0;
+            for (int i = Dialogues.Count - 1; i >= 0 && checkedCount < window; i--)
+            {
+                var t = Dialogues[i].Turn;
+                if (t == null || !t.IsAuto || t.IsSuppressed) continue;
+                if (!string.IsNullOrEmpty(excludeTurnId) && t.TurnId == excludeTurnId) continue;
+                checkedCount++;
+                if (NormalizeAutoText(t.EffectiveInitialBody) == target)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    public bool MarkTurnDisplay(string turnId, bool displayed, string? fallbackText = null)
+    {
+        if (string.IsNullOrWhiteSpace(turnId)) return false;
+        lock (turnGate)
+        {
+            var dialogue = Dialogues.LastOrDefault(d => d.DialogueId == turnId || d.Turn?.TurnId == turnId);
+            if (dialogue?.Turn == null) return false;
+            dialogue.Turn.Displayed = displayed;
+            dialogue.Turn.DisplayedFallback = displayed ? "" : (fallbackText ?? "").Trim();
+            if (!displayed && dialogue.Turn.DisplayedFallback.Length > 0)
+                dialogue.Answer = dialogue.Turn.EffectiveInitialRaw;
+            Checkpoint?.Invoke();
+            return true;
+        }
+    }
+
+    private static string NormalizeAutoText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var sb = new System.Text.StringBuilder(text.Length);
+        foreach (char c in text)
+        {
+            if (char.IsLetterOrDigit(c))
+                sb.Append(char.ToLowerInvariant(c));
+        }
+        return sb.ToString();
     }
 
     private List<Dialogue> SelectMemories(ChatTurn turn, int limit, List<Dialogue> recent)
@@ -321,7 +381,8 @@ public partial class VPetChatProcess
         lock (turnGate)
         {
             candidates = Dialogues.Where(x => x.Turn?.TurnId != turn.TurnId && !recent.Contains(x))
-                .Where(x => x.Turn?.IsClick != true || (!turn.IsClick && x.HostEvidence.Any()))
+                .Where(x => x.Turn?.IsSuppressed != true)
+                .Where(x => x.Turn?.IsAuto != true || (!turn.IsAuto && x.HostEvidence.Any()))
                 .Where(x => x.Question != turn.Original || x.MemoryAnswer.Length > 0 || x.HostEvidence.Any())
                 .Concat(DiaryEntries.Where(x => x.IsActive))
                 .DistinctBy(x => (x.Question, x.MemoryAnswer, HostTurn: x.HostEvidence.Any() ? x.DialogueId : ""))

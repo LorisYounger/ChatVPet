@@ -43,7 +43,10 @@ internal static class Program
         using var embeddings = string.IsNullOrWhiteSpace(config.EmbeddingApiUrl) ? null : new ModelApiClient(config.EmbeddingApiUrl, config.EmbeddingModel, config.EmbeddingApiKey, config.RetrievalTimeoutSeconds, config.WebProxy);
         using var rerank = !config.RerankEnabled || string.IsNullOrWhiteSpace(config.RerankApiUrl) ? null : new ModelApiClient(config.RerankApiUrl, config.RerankModel, config.RerankApiKey, config.RetrievalTimeoutSeconds, config.WebProxy);
         var process = new VPetChatProcess { SystemDescription = ChatProtocol.RenderSystem(useChatVPetPrompt: config.UseChatVPetPrompt) };
-        process.AIAPIAskFunction = (system, messages, tools) => chat.Chat(system, messages, tools, config.Temperature, config.MaxTokens);
+        process.AIAPIAskFunction = (system, messages, tools) => chat.Chat(system, messages, tools, config.Temperature, config.MaxTokens,
+            frequencyPenalty: config.EffectiveFrequencyPenalty,
+            repetitionPenalty: config.EffectiveRepetitionPenalty,
+            topP: config.EffectiveTopP);
         if (operations != null) process.ToolAPIAskFunction = (system, messages, tools) => operations.Chat(system, messages, tools, 0.2, config.MaxTokens);
         if (operations != null) process.SummaryAPIAskFunction = (system, messages, tools) => operations.Chat(system, messages, tools, 0.2, OpenAIChatConfig.SummaryMaxTokens);
         if (embeddings != null) process.AIAPIEmbeddingFunction = embeddings.Embed;

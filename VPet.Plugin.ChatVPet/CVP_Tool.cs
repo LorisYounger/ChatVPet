@@ -1,7 +1,10 @@
 using ChatVPet.ChatProcess;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace VPet.Plugin.ChatVPet;
 
@@ -82,7 +85,11 @@ public partial class CVPPlugin
     public VPetChatProcess.AIAPIAskResult OpenAIAsk(string system, IReadOnlyList<ChatMessage> messages, List<ToolUse> tools)
     {
         if (chatApi == null) throw new InvalidOperationException("请先配置聊天 API。");
-        var result = chatApi.Chat(system, messages, tools, OpenAIConfig!.Temperature, OpenAIConfig.MaxTokens);
+        var cfg = OpenAIConfig!;
+        var result = chatApi.Chat(system, messages, tools, cfg.Temperature, cfg.MaxTokens,
+            frequencyPenalty: cfg.EffectiveFrequencyPenalty,
+            repetitionPenalty: cfg.EffectiveRepetitionPenalty,
+            topP: cfg.EffectiveTopP);
         int tokens = (int)result.Tokens;
         ChatTokens += tokens; TotalTokensUsage += tokens;
         if (result.CachedTokens.HasValue && result.PromptTokens.HasValue)
@@ -94,10 +101,58 @@ public partial class CVPPlugin
         return result;
     }
 
+    internal ModelApiClient? ResolveVisionApi(out bool usingChatModel)
+    {
+        if (OpenAIConfig?.UseChatVPetVision != false && chatApi != null)
+        {
+            usingChatModel = true;
+            return chatApi;
+        }
+        usingChatModel = false;
+        return toolApi;
+    }
+
+    internal string RunVisionObserve(string question, byte[] image, string mediaType)
+    {
+        var visionApi = ResolveVisionApi(out bool usingChatModel)
+            ?? throw new InvalidOperationException(OpenAIConfig?.UseChatVPetVision != false
+                ? "未配置聊天或视觉操作 API，无法读取图片。"
+                : "未配置视觉操作 API，无法读取图片。");
+
+        string ObserveWith(ModelApiClient client, bool isChatModel)
+        {
+            long before = client.Tokens;
+            string observation = client.Observe(question, image, mediaType, CurrentLanguage,
+                frequencyPenalty: isChatModel ? OpenAIConfig?.EffectiveFrequencyPenalty : null,
+                repetitionPenalty: isChatModel ? OpenAIConfig?.EffectiveRepetitionPenalty : null);
+            long used = client.Tokens - before;
+            if (used > 0)
+            {
+                if (isChatModel) { ChatTokens += used; TotalTokensUsage += (int)used; }
+                else ToolTokens += used;
+            }
+            return observation;
+        }
+
+        if (usingChatModel && toolApi != null && !ReferenceEquals(visionApi, toolApi))
+        {
+            try
+            {
+                return ObserveWith(visionApi, true);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or TaskCanceledException)
+            {
+                return ObserveWith(toolApi, false);
+            }
+        }
+        return ObserveWith(visionApi, usingChatModel);
+    }
+
     public string ObserveAttachedImage(string question, byte[] image)
     {
-        if (toolApi == null) return "未配置视觉操作 API，无法读取图片。";
-        try { return toolApi.Observe(question, image, image.Length > 2 && image[0] == 0xff && image[1] == 0xd8 ? "image/jpeg" : "image/png"); }
+        if (ResolveVisionApi(out _) == null)
+            return OpenAIConfig?.UseChatVPetVision != false ? "未配置聊天或视觉操作 API，无法读取图片。" : "未配置视觉操作 API，无法读取图片。";
+        try { return RunVisionObserve(question, image, image.Length > 2 && image[0] == 0xff && image[1] == 0xd8 ? "image/jpeg" : "image/png"); }
         catch (Exception) { return "图片识别服务不可用，未能读取图中内容。"; }
     }
 

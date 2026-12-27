@@ -708,18 +708,20 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
         cp.Ask(clickPrompt, "", _ => { }, new(), source: "click", hostEvents: i == 1 ? "主人买来给你用了 布丁" : "");
     }
     var fourthClick = cp.Dialogues[^1].Turn!;
-    Check(fourthClick.History.Count == 4
+    Check(fourthClick.History.Count == 2
         && fourthClick.History[0].Content == "我在写代码"
-        && fourthClick.History[2].Content == "[点击互动:主人点了你一下][效果:好感+1]"
-        && fourthClick.History[3].Content == "[expression:cheerful]\n回复4"
-        && fourthClick.History.All(m => !m.Content.Contains("[提示:") && !m.Content.Contains("[台词参考:")),
-        "Repeated clicks keep normal chat and only the latest compacted trailing click turn in history");
+        && fourthClick.History[1].Content == "[expression:cheerful]\n回复1"
+        && fourthClick.History.All(m => !m.Content.Contains("[点击互动:") && !m.Content.Contains("[提示:") && !m.Content.Contains("[台词参考:")),
+        "Repeated clicks keep normal chat and exclude prior auto turns from click history");
     Check(string.IsNullOrEmpty(fourthClick.Reference),
         "Click turns never recall earlier click turns into reference");
 
     cp.Ask("刚才吃了什么", "", _ => { }, new());
     var afterClickChat = cp.Dialogues[^1].Turn!;
-    Check(afterClickChat.History.Count == 4 && afterClickChat.History[2].Content == "[点击互动:主人点了你一下][效果:好感+1]",
+    Check(afterClickChat.History.Count == 4
+        && afterClickChat.History[2].Content == "[点击互动:主人点了你一下][效果:好感+1]"
+        && afterClickChat.History[3].Content == "[expression:cheerful]\n回复5"
+        && afterClickChat.History.All(m => !m.Content.Contains("[提示:") && !m.Content.Contains("[台词参考:")),
         "Immediate player turn after clicks still sees the latest compacted click reply");
 
     cp.Ask("继续聊聊", "", _ => { }, new());
@@ -814,5 +816,82 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
     try { Ask(sp, "Bom dia Meg"); } catch (InvalidOperationException ex) { caught = ex.Message; }
     Check(failedSummaryCalls == 3 && caught.Contains("2500/2400"),
         "Failed compression in Ask does not duplicate CompressHistory(available) and reports exact summary lengths");
+}
+// v2 activity state formatting and ModelApiClient sampling/penalty serialization.
+{
+    var sampleNow = new DateTime(2026, 12, 27, 15, 30, 0);
+    Check(ChatProtocol.FormatState(sampleNow, true, "Happy", 600, "zh-Hans", null, "学习").Contains("当前活动:学习"),
+        "FormatState includes activity label in zh-Hans");
+    Check(ChatProtocol.FormatState(sampleNow, true, "Happy", 600, "zh-Hant", null, "學習").Contains("目前活動:學習"),
+        "FormatState includes activity label in zh-Hant");
+    Check(ChatProtocol.FormatState(sampleNow, true, "Happy", 600, "en", null, "Studying").Contains("Activity:Studying"),
+        "FormatState includes activity label in en");
+
+    var captured = new List<JObject>();
+    var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            using var stream = client.GetStream();
+            var raw = new MemoryStream();
+            var buf = new byte[4096];
+            int headerEnd = -1, contentLength = 0;
+            while (headerEnd < 0 || raw.Length < headerEnd + contentLength)
+            {
+                int n = await stream.ReadAsync(buf);
+                if (n <= 0) break;
+                raw.Write(buf, 0, n);
+                if (headerEnd < 0)
+                {
+                    string text = Encoding.UTF8.GetString(raw.ToArray());
+                    int sep = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                    if (sep >= 0)
+                    {
+                        headerEnd = sep + 4;
+                        foreach (string h in text[..sep].Split("\r\n").Skip(1))
+                            if (h.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                                int.TryParse(h["Content-Length:".Length..].Trim(), out contentLength);
+                    }
+                }
+            }
+            string bodyText = Encoding.UTF8.GetString(raw.ToArray(), headerEnd, contentLength);
+            captured.Add(JObject.Parse(bodyText));
+            string replyBody = JsonConvert.SerializeObject(new
+            {
+                choices = new[] { new { message = new { content = i == 2 ? "画面里有数字731" : "[expression:gentle]\n好呀。" }, finish_reason = "stop" } },
+                usage = new { total_tokens = 12, prompt_tokens = 8, completion_tokens = 4 }
+            });
+            var bytes = Encoding.UTF8.GetBytes(replyBody);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n"));
+            await stream.WriteAsync(bytes);
+        }
+    });
+    try
+    {
+        using var api = new ModelApiClient($"http://127.0.0.1:{port}/v1", "chatvpet-qw4-96e-v2", "", 5);
+        api.Chat("sys", [new ChatMessage("user", "hi")], [], temperature: 0.7, maxTokens: 512,
+            frequencyPenalty: 0.2, repetitionPenalty: 1.08, topP: 0.9);
+        api.Chat("sys", [new ChatMessage("user", "hi")], [], temperature: 0.0, maxTokens: 160);
+        string obs = api.Observe("图中有什么", [137, 80, 78, 71], "image/png", "zh-Hans",
+            maxTokens: 2048, frequencyPenalty: 0.2, repetitionPenalty: 1.08);
+        await server.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(captured[0]["top_p"]?.Value<double>() == 0.9
+            && captured[0]["frequency_penalty"]?.Value<double>() == 0.2
+            && captured[0]["repetition_penalty"]?.Value<double>() == 1.08
+            && captured[0]["max_tokens"]?.Value<int>() == 512,
+            "ModelApiClient.Chat serializes v2 sampling and repetition penalty fields");
+        Check(captured[1]["top_p"] == null && captured[1]["frequency_penalty"] == null && captured[1]["repetition_penalty"] == null,
+            "ModelApiClient.Chat omits unset optional sampling fields");
+        Check(obs == "画面里有数字731"
+            && captured[2]["max_tokens"]?.Value<int>() == 2048
+            && captured[2]["frequency_penalty"]?.Value<double>() == 0.2
+            && captured[2]["repetition_penalty"]?.Value<double>() == 1.08,
+            "ModelApiClient.Observe serializes custom max_tokens and repetition penalties");
+    }
+    finally { listener.Stop(); }
 }
 Console.WriteLine($"{checks} context checks passed.");

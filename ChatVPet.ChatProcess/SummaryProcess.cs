@@ -42,25 +42,42 @@ public partial class VPetChatProcess
     private static bool CanSummarize(Dialogue entry) => entry.Turn == null ||
         entry.Turn.OperationsFinished && !entry.Turn.PendingReply && entry.Turn.Receipts.All(x => x.IsTerminal);
 
-    private static string SummaryInput(ConversationSummary? previous, IEnumerable<Dialogue> entries) =>
-        JsonConvert.SerializeObject(new
+    private static bool IsPureIdleChatter(Dialogue entry) =>
+        entry.Turn is { IsProactive: true } t
+        && string.IsNullOrWhiteSpace(t.HostEvents)
+        && string.IsNullOrWhiteSpace(t.Observation)
+        && !t.Receipts.Any(r => !r.IsInternalStep);
+
+    private static string SummaryInput(ConversationSummary? previous, IEnumerable<Dialogue> entries)
+    {
+        var visible = entries.Where(x => x.Turn?.IsSuppressed != true).ToList();
+        var meaningful = visible.Where(x => !IsPureIdleChatter(x)).ToList();
+        var selected = meaningful.Count > 0 ? meaningful : visible.TakeLast(1).ToList();
+        return JsonConvert.SerializeObject(new
         {
             previousSummary = previous?.Text ?? "",
-            dialogues = entries.Select(x => new
+            dialogues = selected.Select(x => new
             {
-                x.CreatedAt, Question = x.Turn?.CompactQuestion(x.Question) ?? x.Question, Sequence = x.Turn?.Sequence, InitialAnswer = x.Turn?.Initial.Raw,
+                x.CreatedAt,
+                Source = string.IsNullOrEmpty(x.Turn?.Source) ? "player" : x.Turn.Source,
+                Question = x.Turn?.CompactQuestion(x.Question) ?? x.Question,
+                HostEvents = string.IsNullOrWhiteSpace(x.Turn?.HostEvents) ? null : x.Turn.HostEvents,
+                Sequence = x.Turn?.Sequence,
+                InitialAnswer = x.Turn?.EffectiveInitialRaw,
                 Callbacks = x.Turn?.Results.Where(r => r.Reply.Length > 0).Select(r => new
                 {
                     r.Sequence, HostInput = x.Turn.HistoryResultInput(r), ResultAnswer = x.MemoryAnswer.Length > 0 ? r.Reply : null
                 }),
-                Answer = x.Turn == null ? x.MemoryAnswer : null, Observation = x.Turn?.Observation,
+                Answer = x.Turn == null ? x.MemoryAnswer : null,
+                Observation = x.Turn?.Observation,
                 Receipts = x.Turn?.Receipts.Where(r => !r.IsInternalStep).Select(r =>
                 {
                     string ctx = r.ToContext();
                     return ctx.Length > 400 ? ctx[..400] + "…" : ctx;
                 })
             })
-        });
+        }, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+    }
 
     public void CompressHistory() => CompressHistoryInternal(null);
 

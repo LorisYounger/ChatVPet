@@ -70,6 +70,9 @@
                             Margin="15,2,0,0" Grid.ColumnSpan="2" />
                     <ComboBox x:Name="cbModel" Style="{DynamicResource StandardComboBoxStyle}" Grid.Row="4"
                             Grid.Column="1" SelectedIndex="0" IsEditable="True" Margin="15,5,0,5" Grid.ColumnSpan="2">
+                        <ComboBoxItem Content="chatvpet-qw4-96e-v2" />
+                        <ComboBoxItem Content="chatvpet" />
+                        <ComboBoxItem Content="chatvpet-qw35-9b-v1" />
                         <ComboBoxItem Content="gpt-4o-mini" />
                         <ComboBoxItem Content="gpt-4o" />
                         <ComboBoxItem Content="gpt-3.5-turbo" />
@@ -118,7 +121,7 @@
                         <TextBlock Text="操作 / 视觉 / 摘要 API (OpenAI 兼容基础地址)" />
                         <TextBox x:Name="tbToolUrl" Margin="0,4" />
                         <TextBlock Text="操作密钥" /><TextBox x:Name="tbToolKey" Margin="0,4" />
-                        <TextBlock Text="操作模型 (看图需要支持视觉)" /><TextBox x:Name="tbToolModel" Margin="0,4" />
+                        <TextBlock Text="操作模型 (关闭视觉走 ChatVPet 时用于看图)" /><TextBox x:Name="tbToolModel" Margin="0,4" />
                         <TextBlock Text="用于操作判断、看图与日记/前情提要整理（摘要上限 8192 Token）。" TextWrapping="Wrap" Margin="0,4" />
                         <CheckBox x:Name="cbRerank" Content="启用知识、记忆和工具重排" IsChecked="True" Margin="0,8" />
                         <TextBlock Text="重排完整 URL (专用 /rerank 评分接口)" /><TextBox x:Name="tbRerankUrl" Margin="0,4" />
@@ -131,7 +134,9 @@
                         <TextBlock Text="向量与重排仅请求你填写的端点，发送本轮查询及待检索的知识、记忆或工具描述。" TextWrapping="Wrap" Margin="0,8" />
                         <Button Content="测试已保存的向量与重排配置" Click="TestRetrieval_Click" />
                         <TextBlock x:Name="tbApiTestResult" TextWrapping="Wrap" Margin="0,4" />
-                        <CheckBox x:Name="cbScreenshot" Content="允许按聊天请求截图并发送给视觉 API" Margin="0,8" />
+                        <CheckBox x:Name="cbScreenshot" Content="允许按聊天请求截图并发送给视觉 API" Margin="0,8,0,4" />
+                        <CheckBox x:Name="cbChatVPetVision" Content="视觉识别优先走 ChatVPet（聊天 API）" IsChecked="True" Margin="0,2,0,6"
+                                  ToolTip="默认开启：看图与截屏观察优先调用聊天 API（需加载 mmproj 或支持视觉）；若失败且已配置操作 API，将自动回退到操作 API。" />
                         <ComboBox x:Name="cbScreenScope" SelectedIndex="0"><ComboBoxItem Content="仅桌宠区域" /><ComboBoxItem Content="主屏幕" /></ComboBox>
                         <TextBlock Text="{ll:Str 允许写入文件的目录}" Margin="0,12,0,4" />
                         <local:ChatFolderEditor x:Name="fileFolders" />

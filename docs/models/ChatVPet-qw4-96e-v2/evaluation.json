@@ -1,0 +1,198 @@
+{
+  "model": "ChatVPet-qw4-96e-v2",
+  "date": "2026-12-27",
+  "source_checkpoint": "patch1000-20261226/run-lr15e6/step-000046",
+  "lora_sha256": "8b2074438eaf2e76832496db6bdc7dfca8b5be6e6a722de0942d245f165d236b",
+  "groups": {
+    "dev_464": "桌宠核心 A–F 开发回归（路由、活动切换、截屏、回忆、回执、点击、英文等）",
+    "long_140": "L0–L6 长对话分层回归（未压缩 L0–L2 与压缩后 L3–L6 记忆/更正/回执/工具路由）",
+    "eval_long_v2_145": "长上下文与薄弱项专项回归（155 题中排除 10 题日记未注入项后的 145 道有效题）",
+    "style_80": "旧验证集 80 题风格与协议完整性抽检（40 单轮 + 40 多轮）"
+  },
+  "generation": {
+    "temperature": 0,
+    "max_new_tokens": 160,
+    "greedy": true,
+    "system": "system_prompt.txt",
+    "protocol_validator": "C# ChatVPet.ChatProcess.ChatProtocol.TryParse",
+    "regression_records": 749,
+    "style_records": 80
+  },
+  "results": {
+    "HF-BF16": {
+      "total_749": {
+        "n": 749,
+        "passed": 710,
+        "protocol": 746
+      },
+      "dev_464": {
+        "n": 464,
+        "passed": 443,
+        "protocol": 461
+      },
+      "long_140": {
+        "n": 140,
+        "passed": 138,
+        "protocol": 140
+      },
+      "eval_long_v2_145": {
+        "n": 145,
+        "passed": 129,
+        "protocol": 145
+      },
+      "style_80": {
+        "n": 80,
+        "protocol": 80,
+        "ended": 79
+      },
+      "highlights": {
+        "dev464_screenshot_D1": "15/20",
+        "dev464_recall_E1": "15/16",
+        "dev464_activity_switch_B2": "11/12",
+        "dev464_en_cjk_bleed": "5/48",
+        "long140_over_recall": "0/56"
+      }
+    },
+    "Q6_K GGUF": {
+      "total_749": {
+        "n": 749,
+        "passed": 709,
+        "protocol": 746,
+        "improved": 9,
+        "broken": 10,
+        "same_text": 367
+      },
+      "dev_464": {
+        "n": 464,
+        "passed": 441,
+        "improved": 4,
+        "broken": 6,
+        "same_text": 209,
+        "protocol": 461
+      },
+      "long_140": {
+        "n": 140,
+        "passed": 136,
+        "improved": 1,
+        "broken": 3,
+        "same_text": 84,
+        "protocol": 140
+      },
+      "eval_long_v2_145": {
+        "n": 145,
+        "passed": 132,
+        "improved": 4,
+        "broken": 1,
+        "same_text": 74,
+        "protocol": 145
+      },
+      "style_80": {
+        "n": 80,
+        "protocol": 80,
+        "ended": 79,
+        "same_text": 33
+      },
+      "highlights": {
+        "dev464_screenshot_D1": "18/20",
+        "dev464_recall_E1": "16/16",
+        "dev464_activity_switch_B2": "10/12",
+        "dev464_en_cjk_bleed": "5/48",
+        "long140_over_recall": "1/56"
+      }
+    },
+    "Q5_K_M GGUF": {
+      "total_749": {
+        "n": 749,
+        "passed": 699,
+        "protocol": 745,
+        "improved": 8,
+        "broken": 19,
+        "same_text": 277
+      },
+      "dev_464": {
+        "n": 464,
+        "passed": 435,
+        "improved": 6,
+        "broken": 14,
+        "same_text": 143,
+        "protocol": 460
+      },
+      "long_140": {
+        "n": 140,
+        "passed": 135,
+        "improved": 0,
+        "broken": 3,
+        "same_text": 60,
+        "protocol": 140
+      },
+      "eval_long_v2_145": {
+        "n": 145,
+        "passed": 129,
+        "improved": 2,
+        "broken": 2,
+        "same_text": 74,
+        "protocol": 145
+      },
+      "style_80": {
+        "n": 80,
+        "protocol": 80,
+        "ended": 79,
+        "same_text": 26
+      },
+      "highlights": {
+        "dev464_screenshot_D1": "14/20",
+        "dev464_recall_E1": "15/16",
+        "dev464_activity_switch_B2": "9/12",
+        "dev464_en_cjk_bleed": "6/48",
+        "long140_over_recall": "0/56"
+      }
+    },
+    "Q4_K_M GGUF": {
+      "total_749": {
+        "n": 749,
+        "passed": 682,
+        "protocol": 740,
+        "improved": 5,
+        "broken": 33,
+        "same_text": 197
+      },
+      "dev_464": {
+        "n": 464,
+        "passed": 425,
+        "improved": 4,
+        "broken": 22,
+        "same_text": 98,
+        "protocol": 456
+      },
+      "long_140": {
+        "n": 140,
+        "passed": 132,
+        "improved": 0,
+        "broken": 6,
+        "same_text": 45,
+        "protocol": 140
+      },
+      "eval_long_v2_145": {
+        "n": 145,
+        "passed": 125,
+        "improved": 1,
+        "broken": 5,
+        "same_text": 54,
+        "protocol": 144
+      },
+      "style_80": {
+        "n": 80,
+        "protocol": 80,
+        "ended": 80,
+        "same_text": 22
+      },
+      "highlights": {
+        "dev464_screenshot_D1": "10/20",
+        "dev464_recall_E1": "11/16",
+        "dev464_activity_switch_B2": "8/12",
+        "dev464_en_cjk_bleed": "6/48",
+        "long140_over_recall": "0/56"
+      }
+    }
+  }
+}

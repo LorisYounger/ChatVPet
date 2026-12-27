@@ -86,6 +86,7 @@ namespace VPet.Plugin.ChatVPet
                 tbRerankVersion.Text = plugin.OpenAIConfig.RerankVersion;
                 tbEmbeddingInstruction.Text = plugin.OpenAIConfig.EmbeddingInstruction;
                 cbScreenshot.IsChecked = plugin.OpenAIConfig.ScreenshotEnabled;
+                cbChatVPetVision.IsChecked = plugin.OpenAIConfig.UseChatVPetVision;
                 cbScreenScope.SelectedIndex = plugin.OpenAIConfig.ScreenshotScope == "screen" ? 1 : 0;
                 SelectWebSearchMode(plugin.OpenAIConfig.WebSearchMode);
                 tbWebSearchUrl.Text = plugin.OpenAIConfig.WebSearchApiUrl;
@@ -182,6 +183,9 @@ namespace VPet.Plugin.ChatVPet
                 UseChatVPetPrompt = cbChatVPetPrompt.IsChecked == true,
                 MaxTokens = maxTokens,
                 Temperature = temperature,
+                TopP = plugin.OpenAIConfig?.TopP,
+                FrequencyPenalty = plugin.OpenAIConfig?.FrequencyPenalty,
+                RepetitionPenalty = plugin.OpenAIConfig?.RepetitionPenalty,
                 EmbeddingApiUrl = tbEmbeddingAPIURL.Text.TrimEnd('/'),
                 EmbeddingApiKey = tbEmbeddingAPIKey.Text,
                 EmbeddingModel = string.IsNullOrWhiteSpace(tbEmbeddingModel.Text) ? "Qwen/Qwen3-Embedding-0.6B" : tbEmbeddingModel.Text,
@@ -196,6 +200,7 @@ namespace VPet.Plugin.ChatVPet
                 EmbeddingVersion = tbEmbeddingVersion.Text, RerankVersion = tbRerankVersion.Text,
                 EmbeddingInstruction = tbEmbeddingInstruction.Text,
                 ScreenshotEnabled = cbScreenshot.IsChecked == true, ScreenshotScope = cbScreenScope.SelectedIndex == 1 ? "screen" : "pet",
+                UseChatVPetVision = cbChatVPetVision.IsChecked != false,
                 AllowQuit = plugin.OpenAIConfig?.AllowQuit ?? true,
             };
 

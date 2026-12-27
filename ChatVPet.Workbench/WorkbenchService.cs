@@ -25,7 +25,13 @@ public sealed class WorkbenchService : IDisposable
         string defaultsPath = Path.Combine(DataDirectory, "defaults.json");
         Defaults = File.Exists(defaultsPath) ? JsonConvert.DeserializeObject<WorkbenchDefaults>(File.ReadAllText(defaultsPath))! : new();
         if (!File.Exists(defaultsPath))
-            Defaults.Config = Configurations().FirstOrDefault(x => x.Contains("Qw35")) ?? Configurations().FirstOrDefault() ?? Defaults.Config;
+        {
+            var configs = Configurations();
+            Defaults.Config = configs.FirstOrDefault(x => x.Contains("Qw4", StringComparison.OrdinalIgnoreCase) || x.Contains("v2", StringComparison.OrdinalIgnoreCase))
+                ?? configs.FirstOrDefault(x => x.Contains("Qw35", StringComparison.OrdinalIgnoreCase))
+                ?? configs.FirstOrDefault()
+                ?? Defaults.Config;
+        }
         Scenarios = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Scenarios.json")));
         foreach (string path in Directory.EnumerateFiles(DataDirectory, "session.json", SearchOption.AllDirectories))
         {

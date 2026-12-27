@@ -6,28 +6,40 @@
 
 **ChatVPet** is a dedicated language model and chat processing framework built for *VPet Simulator* (*虚拟桌宠模拟器*). In early AI chat tests, general models without domain training were often slow, inconsistent in persona, or prone to off-character replies. We started ChatVPet to train a tailored conversational model on player-approved chat data, alongside an open-source processing library and VPet plugin.
 
-The v1 model **ChatVPet-qw35-9B-v1** is now available on Hugging Face in both full BF16 and local-friendly GGUF formats. The companion `ChatVPet.ChatProcess` library and `VPet.Plugin.ChatVPet` plugin have been rewritten to separate roleplay dialogue from tool execution, with memory retrieval, diary/recap compression, and receipt-verified host actions.
+The latest model **ChatVPet-qw4-96e-v2** (alongside the lighter **ChatVPet-qw35-9B-v1**) is available on Hugging Face in both full BF16 and local-friendly GGUF formats. The companion `ChatVPet.ChatProcess` library and `VPet.Plugin.ChatVPet` plugin separate roleplay dialogue from tool execution, with memory retrieval, diary/recap compression, and receipt-verified host actions.
 
-## Model Downloads (`ChatVPet-qw35-9B-v1`)
+## Model Downloads
 
-**ChatVPet-qw35-9B-v1** is fine-tuned from `Qwen/Qwen3.5-9B` with LoRA, followed by targeted post-training for game actions, host receipts, and diary recall, plus selective MLP weight editing to reduce redundant recall requests.
+### ChatVPet-qw4-96e-v2 (Recommended, Latest)
+
+Fine-tuned from a pruned `Qwen/Qwen4-35B-A3B` backbone (40 layers, 96 routed experts per layer, 8 active per token), with long-conversation training built from the real `ChatVPet.ChatProcess` format covering rolling recaps, diary recall, mid-chat corrections, activity switching, and receipt verification. Primarily Simplified Chinese, with added Traditional Chinese and English samples.
 
 | Repository | Format & Use Case | Recommended Start |
 |---|---|---|
-| [LorisYounger/ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1) | Merged BF16 weights (~19.3 GB across 4 Safetensors shards) for Transformers or further fine-tuning | Full repository |
-| [LorisYounger/ChatVPet-qw35-9B-v1-GGUF](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF) | Quantized GGUF builds for llama.cpp / LM Studio (`Q5_K_M`, `Q6_K`, `Q4_K_M`) plus optional F16 `mmproj` for vision | **Q5_K_M** (6.19 GiB, text-only) |
+| [LorisYounger/ChatVPet-qw4-96e-v2](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2) | Merged BF16 weights (~67 GB across 33 Safetensors shards) for Transformers or further fine-tuning | Full repository |
+| [LorisYounger/ChatVPet-qw4-96e-v2-GGUF](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2-GGUF) | Quantized GGUF builds for llama.cpp / LM Studio (`Q6_K`, `Q5_K_M`, `Q4_K_M`) plus optional F16 `mmproj` for vision | **Q6_K** for 16 GB+ VRAM; **Q5_K_M** for 12 GB VRAM |
 
-Text-only weights are sufficient for normal VPet deployment. Download the GGUF file and `system_prompt.txt`, then run an OpenAI-compatible server with `llama-server` (or load directly in LM Studio):
+Requires a llama.cpp or LM Studio build supporting `qwen4exp`. Offloading the per-layer embedding table to RAM (`-ot 'per_layer_token_embd=CPU'`) keeps all 40 compute layers on GPU so `Q5_K_M` runs in 11.04 GiB VRAM at 148 tok/s:
 
 ```sh
-llama-server -m ChatVPet-qw35-9B-v1-Q5_K_M.gguf \
+llama-server -m ChatVPet-qw4-96e-v2-Q5_K_M.gguf \
   --alias chatvpet --host 127.0.0.1 --port 8080 \
-  -ngl 99 -np 1 -c 8192 --jinja --reasoning off
+  -ngl 99 -ot 'per_layer_token_embd=CPU' -np 1 -c 8192 \
+  --jinja --reasoning off --repeat-penalty 1.08
 ```
 
-When connecting from the VPet plugin, enable **"Use ChatVPet Dedicated Prompt"** ("使用 ChatVPet 专用提示词") in settings so the plugin renders the matching prompt template ([system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)). For benchmarks, quantization comparisons, SHA-256 checksums, and vision setup, see [Release.md](Release.md) and the model cards ([BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)).
+To skip an external vision model and pass images directly, also download `mmproj-ChatVPet-qw4-96e-v2-F16.gguf` (858 MiB) and append `--mmproj mmproj-ChatVPet-qw4-96e-v2-F16.gguf` (add `--no-mmproj-offload` on 12 GB GPUs).
 
-> Due to training sample availability, the current release supports **Simplified Chinese only**. Other languages are planned for future updates.
+### ChatVPet-qw35-9B-v1 (Lighter 9B Option)
+
+If your GPU has under 10 GB VRAM or under 24 GB system RAM, the dense 9B v1 release (`Qwen/Qwen3.5-9B`) remains available:
+
+| Repository | Format & Use Case | Recommended Start |
+|---|---|---|
+| [LorisYounger/ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1) | Merged BF16 weights (~19.3 GB across 4 Safetensors shards) | Full repository |
+| [LorisYounger/ChatVPet-qw35-9B-v1-GGUF](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF) | Quantized GGUF builds (`Q5_K_M`, `Q6_K`, `Q4_K_M`) plus optional F16 `mmproj` | **Q5_K_M** (6.19 GiB, text-only) |
+
+When connecting from the VPet plugin, enable **"Use ChatVPet Dedicated Prompt"** ("使用 ChatVPet 专用提示词") in settings so the plugin renders the matching prompt template ([system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)). For benchmarks, quantization comparisons, SHA-256 checksums, and vision setup, see [Release.md](Release.md) and the model cards ([v2 BF16](docs/models/ChatVPet-qw4-96e-v2/README.md) · [v2 GGUF](docs/models/ChatVPet-qw4-96e-v2-GGUF/README.md) · [v1 BF16](docs/models/ChatVPet-qw35-9B-v1/README.md) · [v1 GGUF](docs/models/ChatVPet-qw35-9B-v1-GGUF/README.md)).
 
 ## Architecture: Dialogue & Tool Separation
 
@@ -57,8 +69,9 @@ Open [ChatVPet.sln](ChatVPet.sln) in Visual Studio to build and develop.
 - **Data Collection**: Ongoing opt-in Simplified Chinese chat data collection via [ChatGPT for Workshop Creators](https://steamcommunity.com/sharedfiles/filedetails/?id=3157090829).
 - **Early Prototype (`ChatVPet_v0.11`, 2024-05-15)**: Initial ChatGLM-6B experiment on early data.
 - **Framework Rewrite (2026-11)**: Rewrote `ChatVPetProcess` and the VPet plugin with separated dialogue/tool roles, memory retrieval, diary/recap compression, and receipt recovery.
-- **v1 Model Release (`ChatVPet-qw35-9B-v1`, 2026-11-24 — Current)**: Published Qwen3.5-9B-based BF16 and GGUF weights on Hugging Face.
-- **Next**: Improve long-conversation recap usage, multi-turn renaming memory, strict output formatting, and expand language coverage as more data becomes available.
+- **v1 Model Release (`ChatVPet-qw35-9B-v1`, 2026-11-24)**: Published Qwen3.5-9B-based BF16 and GGUF weights on Hugging Face.
+- **v2 Model Release (`ChatVPet-qw4-96e-v2`, 2026-12-27 — Current)**: Published pruned Qwen4-35B-A3B (96 experts / top-8) BF16, GGUF quantizations, and optional F16 `mmproj`, with full long-conversation recap/diary memory, activity control, and expanded language coverage.
+- **Next**: Continue gathering real opt-in chats and player feedback to refine daily companionship and multilingual quality.
 
 ## Training Data & Licenses
 

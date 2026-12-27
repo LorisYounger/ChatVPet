@@ -81,11 +81,17 @@ public sealed class ModelApiClient : IDisposable
     }
 
     public VPetChatProcess.AIAPIAskResult Chat(string system, IReadOnlyList<ChatMessage> messages, List<ToolUse> tools,
-        double temperature = 1, int maxTokens = 8192, int? seed = null, string? reasoningEffort = null)
+        double temperature = 1, int maxTokens = 8192, int? seed = null, string? reasoningEffort = null,
+        double? frequencyPenalty = null, double? presencePenalty = null, double? repetitionPenalty = null,
+        double? topP = null)
     {
         var wire = messages.Prepend(new ChatMessage("system", system)).Select(m => new { role = m.Role, content = m.Content });
         var body = new JObject { ["model"] = model, ["messages"] = JArray.FromObject(wire), ["temperature"] = temperature, ["max_tokens"] = maxTokens };
         if (seed.HasValue) body["seed"] = seed.Value;
+        if (topP.HasValue) body["top_p"] = topP.Value;
+        if (frequencyPenalty.HasValue) body["frequency_penalty"] = frequencyPenalty.Value;
+        if (presencePenalty.HasValue) body["presence_penalty"] = presencePenalty.Value;
+        if (repetitionPenalty.HasValue) body["repetition_penalty"] = repetitionPenalty.Value;
         ApplyReasoningEffort(body, reasoningEffort);
         if (tools.Count > 0)
             body["tools"] = JArray.FromObject(tools.Select(x => new { type = "function", function = new { name = x.Code, description = x.Descriptive, parameters = x.Parameters } }));
@@ -159,12 +165,13 @@ public sealed class ModelApiClient : IDisposable
         return scores;
     }
 
-    public string Observe(string question, byte[] image, string mediaType, string? language = null, string? reasoningEffort = null, string? context = null)
+    public string Observe(string question, byte[] image, string mediaType, string? language = null, string? reasoningEffort = null,
+        string? context = null, int maxTokens = 8192, double? frequencyPenalty = null, double? repetitionPenalty = null)
     {
         var body = new JObject
         {
             ["model"] = model,
-            ["max_tokens"] = 8192,
+            ["max_tokens"] = maxTokens,
             ["messages"] = JArray.FromObject(new object[]
             {
                 new { role = "system", content = ChatProtocol.ObservationSystemPrompt(language, context) },
@@ -172,6 +179,8 @@ public sealed class ModelApiClient : IDisposable
                     new { type = "image_url", image_url = new { url = $"data:{mediaType};base64,{Convert.ToBase64String(image)}" } } } }
             })
         };
+        if (frequencyPenalty.HasValue) body["frequency_penalty"] = frequencyPenalty.Value;
+        if (repetitionPenalty.HasValue) body["repetition_penalty"] = repetitionPenalty.Value;
         ApplyReasoningEffort(body, reasoningEffort);
         var response = Post("/chat/completions", body);
         var choice = response["choices"]?[0];

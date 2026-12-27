@@ -25,12 +25,23 @@ namespace VPet.Plugin.ChatVPet
         public string WebSearchModel { get; set; } = "";
         public bool ScreenshotEnabled { get; set; }
         public string ScreenshotScope { get; set; } = "pet";
+        public bool UseChatVPetVision { get; set; } = true;
         public bool AllowQuit { get; set; } = true;
 
         public string WebProxy { get; set; } = "";
         public string Model { get; set; } = "";
         public bool UseChatVPetPrompt { get; set; }
-        public double Temperature { get; set; } = 1;
+        public double Temperature { get; set; } = 0.7;
+        public double? TopP { get; set; }
+        public double? FrequencyPenalty { get; set; }
+        public double? RepetitionPenalty { get; set; }
         public int MaxTokens { get; set; } = 8192;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public double? EffectiveTopP => TopP ?? (UseChatVPetPrompt && Temperature > 0 ? 0.9 : null);
+        [Newtonsoft.Json.JsonIgnore]
+        public double? EffectiveFrequencyPenalty => FrequencyPenalty ?? (UseChatVPetPrompt ? 0.2 : null);
+        [Newtonsoft.Json.JsonIgnore]
+        public double? EffectiveRepetitionPenalty => RepetitionPenalty ?? (UseChatVPetPrompt ? 1.08 : null);
     }
 }

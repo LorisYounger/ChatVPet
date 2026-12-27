@@ -25,6 +25,8 @@ public partial class ChatTurn
     public string Observation { get; set; } = "";
     public string Source { get; set; } = "";
     public string HostEvents { get; set; } = "";
+    public bool? Displayed { get; set; }
+    public string DisplayedFallback { get; set; } = "";
     public string DirectPluginId { get; set; } = "";
     public bool HasAttachedImage { get; set; }
     public string InitialInput { get; set; } = "";
@@ -52,12 +54,32 @@ public partial class ChatTurn
 
     internal bool IsClick => string.Equals(Source, "click", StringComparison.OrdinalIgnoreCase);
     internal bool IsProactive => string.Equals(Source, "proactive", StringComparison.OrdinalIgnoreCase);
+    internal bool IsAuto => IsClick || IsProactive;
+    internal bool IsSuppressed => Displayed == false && string.IsNullOrWhiteSpace(DisplayedFallback);
+    internal string EffectiveInitialRaw => Displayed == false && !string.IsNullOrWhiteSpace(DisplayedFallback)
+        ? $"[expression:gentle]\n{DisplayedFallback.Trim()}"
+        : Initial.Raw;
+    internal string EffectiveInitialBody => Displayed == false && !string.IsNullOrWhiteSpace(DisplayedFallback)
+        ? DisplayedFallback.Trim()
+        : Initial.Body;
 
     public static string StripPromptHint(string? text)
     {
         if (string.IsNullOrEmpty(text)) return "";
         var kept = text.Replace("\r", "").Split('\n')
             .Where(line => !line.TrimStart().StartsWith("[提示:", StringComparison.Ordinal))
+            .Select(line =>
+            {
+                int moodIdx = line.IndexOf("[气氛:", StringComparison.Ordinal);
+                if (moodIdx < 0) moodIdx = line.IndexOf("[氣氛:", StringComparison.Ordinal);
+                if (moodIdx >= 0)
+                {
+                    int end = line.IndexOf(']', moodIdx);
+                    if (end > moodIdx) line = (line[..moodIdx] + line[(end + 1)..]).Trim();
+                }
+                return line;
+            })
+            .Where(line => !string.IsNullOrWhiteSpace(line))
             .ToArray();
         string cleaned = string.Join('\n', kept).Trim();
         return cleaned.Length > 0 ? cleaned : text.Trim();
@@ -100,10 +122,12 @@ public partial class ChatTurn
 
     internal IEnumerable<(long Order, ChatMessage Message)> OrderedMessages(bool compactHistory = false)
     {
-        if (DirectPluginId.Length == 0 || Initial.Raw.Length > 0)
+        if (IsSuppressed) yield break;
+        string initialRaw = EffectiveInitialRaw;
+        if (DirectPluginId.Length == 0 || initialRaw.Length > 0)
         {
             yield return (Sequence, new("user", compactHistory ? HistoryInitialInput() : InitialInput));
-            yield return (Sequence, new("assistant", Initial.Raw));
+            yield return (Sequence, new("assistant", initialRaw));
         }
         foreach (var result in Results.Where(x => x.Reply.Length > 0))
         {
