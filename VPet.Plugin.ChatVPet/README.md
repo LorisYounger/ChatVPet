@@ -17,7 +17,7 @@
 
 | 用途 | 地址格式 | 模型默认值 |
 |---|---|---|
-| 聊天 | 基础 URL，追加 `/chat/completions` | 玩家填写，可接入已发布的 [ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1)（本地推荐 [GGUF Q5_K_M](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF)） |
+| 聊天 | 基础 URL，追加 `/chat/completions`（可选 `/responses`） | 玩家填写，推荐接入最新 [ChatVPet-qw4-96e-v2](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2)（本地推荐 [GGUF Q6_K / Q5_K_M](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2-GGUF)，可选 `mmproj` 看图；轻量备选 [ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1)） |
 | 操作、视觉与日记摘要 | 独立基础 URL，追加 `/chat/completions` | 玩家填写，需支持工具调用；看图还需视觉能力 |
 | Embedding | 基础 URL，追加 `/embeddings` | `Qwen/Qwen3-Embedding-0.6B` |
 | Reranker | 完整评分 URL，例如部署服务的 `/rerank` | `Qwen/Qwen3-Reranker-0.6B` |
@@ -80,7 +80,7 @@ dotnet run --project tests/ChatVPet.ContextChecks -c Release
 
 ## 聊天提示词选择
 
-设置页勾选“使用 ChatVPet 专用提示词”时使用正式 v1 专用模板，否则使用完整兼容模板。控制台对应配置为 `UseChatVPetPrompt`，默认 `false`；本地 ChatVPet 配置已设为 `true`，DeepSeek 配置为 `false`。该选项只影响聊天，摘要、工具和视觉仍使用各自任务提示词。预览和实际请求使用同一模板，身份来自当前存档。
+设置页勾选“使用 ChatVPet 专用提示词”时使用 ChatVPet 专用模板（适用于 v2 / v1），并自动带入推荐采样与重复惩罚参数（`top_p=0.9`、`frequency_penalty=0.2`、`repetition_penalty=1.08`）；否则使用完整兼容模板。控制台对应配置为 `UseChatVPetPrompt`，默认 `false`；本地 ChatVPet 配置已设为 `true`，DeepSeek 配置为 `false`。该选项只影响聊天，摘要、工具和视觉仍使用各自任务提示词；视觉优先走 ChatVPet 时若聊天端不支持图片会自动回退到操作模型。预览和实际请求使用同一模板，身份来自当前存档。
 
 ## 2026-11-24 Process 修正
 

@@ -62,7 +62,7 @@ TODO 记录板管理#TODO Recordpad Manager:|
 快速添加待办，回车写入当前分类…#Quick add TODO, press Enter to save to current category…:|
 回车直接添加到「{0}」分类（不经 AI）#Press Enter to add directly to "{0}" (without AI):|
 直接写入所选分类，不经过 AI 总结#Saves directly to the chosen category without AI:|
-编辑待办 #{0}#Edit TODO #{0}:|
+编辑待办 /id{0}#Edit TODO /id{0}:|
 删除待办#Delete TODO:|
 确定删除这条待办事项吗？#Delete this TODO item?:|
 {0} · 未完成 {1} / 共 {2}#{0} · Open {1} / Total {2}:|
@@ -78,3 +78,4 @@ TODO 附图#TODO Image:|
 创建于 {0}#Created {0}:|
 完成于 {0}#Completed {0}:|
 创建 {0} · 完成 {1}#Created {0} · Done {1}:|
+图片#Image:|

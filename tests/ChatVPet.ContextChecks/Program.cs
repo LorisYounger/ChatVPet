@@ -925,9 +925,96 @@ Check(seenTools[1].Contains("web_search") && searchInvocations == 1
     finally { listener.Stop(); }
 
     Check(ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900,\"prompt_tokens_details\":{\"cached_tokens\":800}}}"), 1000, 900) == 800
+        && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"input_tokens\":900,\"input_tokens_details\":{\"cached_tokens\":850}}}"), 1000, 900) == 850
         && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900,\"prompt_cache_hit_tokens\":750}}"), 1000, 900) == 750
         && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":1000,\"prompt_tokens\":900},\"timings\":{\"cache_n\":600}}"), 1000, 900) == 600
         && ModelApiClient.ExtractCachedTokens(JObject.Parse("{\"usage\":{\"total_tokens\":500,\"prompt_tokens\":400,\"prompt_tokens_details\":{\"cached_tokens\":999}}}"), 500, 400) == 400,
-        "ModelApiClient.ExtractCachedTokens supports OpenAI, DeepSeek, and llama.cpp fields with bounds clamping");
+        "ModelApiClient.ExtractCachedTokens supports OpenAI, Responses API, DeepSeek, and llama.cpp fields with bounds clamping");
+
+    var respListener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    respListener.Start();
+    int respPort = ((System.Net.IPEndPoint)respListener.LocalEndpoint).Port;
+    var respCaptured = new List<(string Path, JObject Body)>();
+    var respServer = Task.Run(async () =>
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            using var client = await respListener.AcceptTcpClientAsync();
+            using var stream = client.GetStream();
+            var raw = new MemoryStream();
+            var buf = new byte[4096];
+            int headerEnd = -1, contentLength = 0;
+            while (headerEnd < 0 || raw.Length - headerEnd < contentLength)
+            {
+                int n = await stream.ReadAsync(buf);
+                if (n == 0) break;
+                raw.Write(buf, 0, n);
+                if (headerEnd < 0)
+                {
+                    string txt = Encoding.UTF8.GetString(raw.ToArray());
+                    int idx = txt.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                    if (idx >= 0)
+                    {
+                        headerEnd = idx + 4;
+                        foreach (var line in txt[..idx].Split("\r\n"))
+                            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                                contentLength = int.Parse(line.Split(':')[1].Trim());
+                    }
+                }
+            }
+            string headerText = Encoding.UTF8.GetString(raw.ToArray(), 0, headerEnd);
+            string reqPath = headerText.Split(' ')[1];
+            string bodyText = Encoding.UTF8.GetString(raw.ToArray(), headerEnd, contentLength);
+            respCaptured.Add((reqPath, JObject.Parse(bodyText)));
+            string replyBody = JsonConvert.SerializeObject(new
+            {
+                id = "resp_test_" + i,
+                status = "completed",
+                output = new[]
+                {
+                    new
+                    {
+                        type = "message",
+                        role = "assistant",
+                        content = new[] { new { type = "output_text", text = i == 0 ? "[expression:gentle]\n冰美式好喝呀！" : "图片里是一杯冰美式。" } }
+                    }
+                },
+                usage = new
+                {
+                    input_tokens = 300,
+                    output_tokens = 20,
+                    total_tokens = 320,
+                    input_tokens_details = new { cached_tokens = i == 0 ? 260 : 0 }
+                }
+            });
+            var bytes = Encoding.UTF8.GetBytes(replyBody);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n"));
+            await stream.WriteAsync(bytes);
+        }
+    });
+    try
+    {
+        using var respApi = new ModelApiClient($"http://127.0.0.1:{respPort}/v1", "chatvpet-qw4-96e-v2", "", 5) { UseResponsesApi = true };
+        var chatRes = respApi.Chat("sys-prompt", [new ChatMessage("user", "你好")], [], temperature: 0.7, maxTokens: 512,
+            frequencyPenalty: 0.2, repetitionPenalty: 1.08, topP: 0.9);
+        string obsRes = respApi.Observe("图里是什么", [137, 80, 78, 71], "image/png", "zh-Hans", maxTokens: 1024);
+        await respServer.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(respCaptured[0].Path == "/v1/responses"
+            && respCaptured[0].Body["instructions"]?.Value<string>() == "sys-prompt"
+            && respCaptured[0].Body["store"]?.Value<bool>() == false
+            && respCaptured[0].Body["max_output_tokens"]?.Value<int>() == 512
+            && chatRes.Completed
+            && chatRes.Reply == "[expression:gentle]\n冰美式好喝呀！"
+            && chatRes.Tokens == 320
+            && chatRes.PromptTokens == 300
+            && chatRes.CachedTokens == 260
+            && respApi.CachedTokens == 260,
+            "ModelApiClient.UseResponsesApi Chat posts /responses and captures input_tokens_details.cached_tokens");
+        Check(respCaptured[1].Path == "/v1/responses"
+            && obsRes == "图片里是一杯冰美式。"
+            && respCaptured[1].Body["input"]?[0]?["content"]?[1]?["type"]?.Value<string>() == "input_image",
+            "ModelApiClient.UseResponsesApi Observe posts /responses with input_image");
+    }
+    finally { respListener.Stop(); }
 }
 Console.WriteLine($"{checks} context checks passed.");

@@ -1,4 +1,5 @@
 using ChatVPet.ChatProcess;
+using LinePutScript.Localization.WPF;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,7 +22,7 @@ public partial class CVPPlugin
     {
         var config = OpenAIConfig!;
         chatApi?.Dispose(); toolApi?.Dispose(); embeddingApi?.Dispose(); rerankApi?.Dispose(); searchApi?.Dispose();
-        chatApi = string.IsNullOrWhiteSpace(config.ApiUrl) ? null : new ModelApiClient(config.ApiUrl, config.Model, config.ApiKey, 90, config.WebProxy);
+        chatApi = string.IsNullOrWhiteSpace(config.ApiUrl) ? null : new ModelApiClient(config.ApiUrl, config.Model, config.ApiKey, 90, config.WebProxy) { UseResponsesApi = config.UseResponsesApi };
         toolApi = string.IsNullOrWhiteSpace(config.ToolApiUrl) ? null : new ModelApiClient(config.ToolApiUrl, config.ToolModel, config.ToolApiKey, 60, config.WebProxy);
         embeddingApi = string.IsNullOrWhiteSpace(config.EmbeddingApiUrl) ? null : new ModelApiClient(config.EmbeddingApiUrl, config.EmbeddingModel, config.EmbeddingApiKey, config.RetrievalTimeoutSeconds, config.WebProxy);
         rerankApi = !config.RerankEnabled || string.IsNullOrWhiteSpace(config.RerankApiUrl) ? null : new ModelApiClient(config.RerankApiUrl, config.RerankModel, config.RerankApiKey, config.RetrievalTimeoutSeconds, config.WebProxy);
@@ -84,7 +85,7 @@ public partial class CVPPlugin
 
     public VPetChatProcess.AIAPIAskResult OpenAIAsk(string system, IReadOnlyList<ChatMessage> messages, List<ToolUse> tools)
     {
-        if (chatApi == null) throw new InvalidOperationException("请先配置聊天 API。");
+        if (chatApi == null) throw new InvalidOperationException("请先配置聊天 API。".Translate());
         var cfg = OpenAIConfig!;
         var result = chatApi.Chat(system, messages, tools, cfg.Temperature, cfg.MaxTokens,
             frequencyPenalty: cfg.EffectiveFrequencyPenalty,
@@ -116,8 +117,8 @@ public partial class CVPPlugin
     {
         var visionApi = ResolveVisionApi(out bool usingChatModel)
             ?? throw new InvalidOperationException(OpenAIConfig?.UseChatVPetVision != false
-                ? "未配置聊天或视觉操作 API，无法读取图片。"
-                : "未配置视觉操作 API，无法读取图片。");
+                ? "未配置聊天或视觉操作 API，无法读取图片。".Translate()
+                : "未配置视觉操作 API，无法读取图片。".Translate());
 
         string ObserveWith(ModelApiClient client, bool isChatModel)
         {
@@ -151,28 +152,28 @@ public partial class CVPPlugin
     public string ObserveAttachedImage(string question, byte[] image)
     {
         if (ResolveVisionApi(out _) == null)
-            return OpenAIConfig?.UseChatVPetVision != false ? "未配置聊天或视觉操作 API，无法读取图片。" : "未配置视觉操作 API，无法读取图片。";
+            return OpenAIConfig?.UseChatVPetVision != false ? "未配置聊天或视觉操作 API，无法读取图片。".Translate() : "未配置视觉操作 API，无法读取图片。".Translate();
         try { return RunVisionObserve(question, image, image.Length > 2 && image[0] == 0xff && image[1] == 0xd8 ? "image/jpeg" : "image/png"); }
-        catch (Exception) { return "图片识别服务不可用，未能读取图中内容。"; }
+        catch (Exception) { return "图片识别服务不可用，未能读取图中内容。".Translate(); }
     }
 
     public string TestRetrievalApis()
     {
-        if (embeddingApi == null || rerankApi == null) return "请填写并启用向量和重排端点。";
+        if (embeddingApi == null || rerankApi == null) return "请填写并启用向量和重排端点。".Translate();
         var vectors = embeddingApi.Embed(["停一下工作", "结束活动"]);
         var scores = rerankApi.Rerank("停一下工作", ["结束活动", "开始工作", "购买面包"]);
         if (scores[0] <= scores[1] || scores[0] <= scores[2])
-            throw new InvalidOperationException("重排返回的原候选索引或排序不符合试题预期，请检查评分接口。");
-        return $"向量: {vectors.Length} 条，{vectors[0].Length} 维。重排: 结束活动 > 其他候选，分数 {string.Join(", ", scores.Select(x => x.ToString("F3")))}。";
+            throw new InvalidOperationException("重排返回的原候选索引或排序不符合试题预期，请检查评分接口。".Translate());
+        return "向量: {0} 条，{1} 维。重排: 结束活动 > 其他候选，分数 {2}。".Translate(vectors.Length, vectors[0].Length, string.Join(", ", scores.Select(x => x.ToString("F3"))));
     }
 
     public string TestWebSearchApi()
     {
         if (searchApi == null || activeSearchMode.Length == 0)
-            return "联网搜索未启用或未识别到可用端点（请检查模式与 URL 后先保存设置）。";
+            return "联网搜索未启用或未识别到可用端点（请检查模式与 URL 后先保存设置）。".Translate();
         string result = searchApi.WebSearch(activeSearchMode, "VPet 虚拟桌宠模拟器", 3);
-        if (result.Length == 0) return $"模式 {activeSearchMode} 请求成功，但未返回结果。";
+        if (result.Length == 0) return "模式 {0} 请求成功，但未返回结果。".Translate(activeSearchMode);
         string preview = result.Length > 180 ? result[..180] + "…" : result;
-        return $"模式 {activeSearchMode} 可用：\n{preview}";
+        return "模式 {0} 可用：\n{1}".Translate(activeSearchMode, preview);
     }
 }

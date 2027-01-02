@@ -17,6 +17,7 @@ public sealed class ModelApiClient : IDisposable
     public long CompletionTokens { get; private set; }
     public long CachedTokens { get; private set; }
     public long Requests { get; private set; }
+    public bool UseResponsesApi { get; set; }
     public Action<ModelApiTrace>? Trace { get; set; }
 
     public ModelApiClient(string url, string model, string key, int timeoutSeconds = 60, string proxy = "")
@@ -46,9 +47,10 @@ public sealed class ModelApiClient : IDisposable
             var result = JObject.Parse(raw);
             if (result["usage"] is JObject usageObj)
             {
-                long total = usageObj["total_tokens"]?.Value<long?>() ?? 0;
                 long prompt = usageObj["prompt_tokens"]?.Value<long?>() ?? usageObj["input_tokens"]?.Value<long?>() ?? 0;
-                long completion = usageObj["completion_tokens"]?.Value<long?>() ?? usageObj["output_tokens"]?.Value<long?>() ?? Math.Max(0, total - prompt);
+                long completion = usageObj["completion_tokens"]?.Value<long?>() ?? usageObj["output_tokens"]?.Value<long?>() ?? 0;
+                long total = usageObj["total_tokens"]?.Value<long?>() ?? (prompt + completion);
+                if (completion == 0 && total > prompt) completion = total - prompt;
                 long cached = ExtractCachedTokens(result, total, prompt);
                 Tokens += total;
                 PromptTokens += prompt;
@@ -88,6 +90,8 @@ public sealed class ModelApiClient : IDisposable
         double? frequencyPenalty = null, double? presencePenalty = null, double? repetitionPenalty = null,
         double? topP = null)
     {
+        if (UseResponsesApi && tools.Count == 0)
+            return ChatViaResponses(system, messages, temperature, maxTokens, seed, frequencyPenalty, presencePenalty, repetitionPenalty, topP);
         var wire = messages.Prepend(new ChatMessage("system", system)).Select(m => new { role = m.Role, content = m.Content });
         var body = new JObject { ["model"] = model, ["messages"] = JArray.FromObject(wire), ["temperature"] = temperature, ["max_tokens"] = maxTokens };
         if (seed.HasValue) body["seed"] = seed.Value;
@@ -125,6 +129,65 @@ public sealed class ModelApiClient : IDisposable
             });
         }
         return result;
+    }
+
+    private VPetChatProcess.AIAPIAskResult ChatViaResponses(string system, IReadOnlyList<ChatMessage> messages,
+        double temperature, int maxTokens, int? seed, double? frequencyPenalty, double? presencePenalty,
+        double? repetitionPenalty, double? topP)
+    {
+        var input = messages.Select(m => new { role = m.Role, content = m.Content });
+        var body = new JObject
+        {
+            ["model"] = model,
+            ["instructions"] = system,
+            ["input"] = JArray.FromObject(input),
+            ["temperature"] = temperature,
+            ["max_output_tokens"] = maxTokens,
+            ["store"] = false
+        };
+        if (seed.HasValue) body["seed"] = seed.Value;
+        if (topP.HasValue) body["top_p"] = topP.Value;
+        if (frequencyPenalty.HasValue) body["frequency_penalty"] = frequencyPenalty.Value;
+        if (presencePenalty.HasValue) body["presence_penalty"] = presencePenalty.Value;
+        if (repetitionPenalty.HasValue) body["repetition_penalty"] = repetitionPenalty.Value;
+        var response = Post("/responses", body);
+        string reply = ExtractResponsesOutputText(response);
+        string? status = response["status"]?.Value<string>();
+        var usage = response["usage"] as JObject;
+        long? promptTokens = usage?["input_tokens"]?.Value<long?>() ?? usage?["prompt_tokens"]?.Value<long?>();
+        long outputTokens = usage?["output_tokens"]?.Value<long?>() ?? usage?["completion_tokens"]?.Value<long?>() ?? 0;
+        long totalTokens = usage?["total_tokens"]?.Value<long?>() ?? ((promptTokens ?? 0) + outputTokens);
+        long? cachedTokens = TryExtractRawCachedTokens(response, out long rawCached)
+            ? ClampCachedTokens(rawCached, totalTokens, promptTokens ?? 0)
+            : null;
+        return new VPetChatProcess.AIAPIAskResult
+        {
+            Reply = reply,
+            Completed = string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase),
+            Tokens = totalTokens,
+            PromptTokens = promptTokens,
+            CachedTokens = cachedTokens
+        };
+    }
+
+    public static string ExtractResponsesOutputText(JObject response)
+    {
+        var texts = new List<string>();
+        if (response["output"] is JArray output)
+        {
+            foreach (var item in output)
+            {
+                if (item["content"] is not JArray contents) continue;
+                foreach (var part in contents)
+                {
+                    if (part["type"]?.Value<string>() is "output_text" or "text"
+                        && part["text"]?.Value<string>() is { Length: > 0 } text)
+                        texts.Add(text);
+                }
+            }
+        }
+        if (texts.Count > 0) return string.Join("\n", texts);
+        return response["output_text"]?.Value<string>() ?? "";
     }
 
     public float[][] Embed(IEnumerable<string> inputs)
@@ -176,6 +239,8 @@ public sealed class ModelApiClient : IDisposable
     public string Observe(string question, byte[] image, string mediaType, string? language = null, string? reasoningEffort = null,
         string? context = null, int maxTokens = 8192, double? frequencyPenalty = null, double? repetitionPenalty = null)
     {
+        if (UseResponsesApi)
+            return ObserveViaResponses(question, image, mediaType, language, context, maxTokens, frequencyPenalty, repetitionPenalty);
         var body = new JObject
         {
             ["model"] = model,
@@ -197,6 +262,41 @@ public sealed class ModelApiClient : IDisposable
         if (string.IsNullOrWhiteSpace(observation))
             throw new InvalidDataException(finishReason == "stop" ? "视觉服务返回空观察。" : "图片观察未完整返回，请重试。");
         if (finishReason is not ("stop" or "length"))
+            throw new InvalidDataException("图片观察未完整返回，请重试。");
+        return observation;
+    }
+
+    private string ObserveViaResponses(string question, byte[] image, string mediaType, string? language,
+        string? context, int maxTokens, double? frequencyPenalty, double? repetitionPenalty)
+    {
+        var body = new JObject
+        {
+            ["model"] = model,
+            ["instructions"] = ChatProtocol.ObservationSystemPrompt(language, context),
+            ["max_output_tokens"] = maxTokens,
+            ["store"] = false,
+            ["input"] = JArray.FromObject(new object[]
+            {
+                new
+                {
+                    role = "user",
+                    content = new object[]
+                    {
+                        new { type = "input_text", text = question },
+                        new { type = "input_image", image_url = $"data:{mediaType};base64,{Convert.ToBase64String(image)}" }
+                    }
+                }
+            })
+        };
+        if (frequencyPenalty.HasValue) body["frequency_penalty"] = frequencyPenalty.Value;
+        if (repetitionPenalty.HasValue) body["repetition_penalty"] = repetitionPenalty.Value;
+        var response = Post("/responses", body);
+        string? status = response["status"]?.Value<string>();
+        string observation = ExtractResponsesOutputText(response).Trim();
+        if (string.IsNullOrWhiteSpace(observation))
+            throw new InvalidDataException(string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase)
+                ? "视觉服务返回空观察。" : "图片观察未完整返回，请重试。");
+        if (status is not ("completed" or "incomplete"))
             throw new InvalidDataException("图片观察未完整返回，请重试。");
         return observation;
     }
@@ -311,6 +411,7 @@ public sealed class ModelApiClient : IDisposable
     {
         var usage = response["usage"] as JObject;
         long? raw = (usage?["prompt_tokens_details"] as JObject)?["cached_tokens"]?.Value<long?>()
+            ?? (usage?["input_tokens_details"] as JObject)?["cached_tokens"]?.Value<long?>()
             ?? usage?["prompt_cache_hit_tokens"]?.Value<long?>()
             ?? (response["timings"] as JObject)?["cache_n"]?.Value<long?>();
         if (raw.HasValue)

@@ -97,6 +97,7 @@ Lv指的是桌宠的等级通过获得经验升级#Lv refers to the level of the
 你可以创建或加入访客表，和你的好友进行联机#You can create or join guest tables to connect with your friends:|
 照片图库里有桌宠所有表情包、CG、宣传图等，会持续更新。可以通过要求解锁各种桌宠的图片，可以进行筛选，还可以导出图片。点击已解锁的图片可以查看图片详情，有图片名称、解锁日期和图片简介。可以复制到剪切板或单独保存。图片有多种解锁方法，达成即可永久解锁#The photo gallery contains all the emoticons, CGs, and promotional images of the Desktop Pet, and will be continuously updated. You can unlock various Desktop Pet pictures by request, you can filter them, and you can export them. Click on an unlocked image to view the image details, with image name, unlock date and image profile. It can be copied to the clipboard or saved separately. There are several ways to unlock the picture, and you can unlock it permanently by reaching it.:|
 如果体验完原版，可以体验桌宠丰富多彩的MOD。桌宠开源，支持各种mod、创意工坊#Desktop Pet open source, support a variety of mods, creative workshops:|
+桌宠名称:{0},金钱(钱),数据,体力,心情,饱腹度,口渴度,好感度,当前状态#VPet Name:{0},Money,Stats,Stamina,Mood,Fullness,Thirst,Favorability,Current Status:|
 让桌宠跳舞(舞)#Make Desktop Pet dance.:|
 让桌宠停止(中断)当前进行的活动,例如(结束,别去)工作(干活)/玩耍(玩)/学习(学)#Make Desktop Pet stop (interrupt) current activity, e.g. (end, don't go) work/play/study.:|
 让桌宠发呆(呆)#Let the Desktop Pet daze (daze).:|
@@ -105,7 +106,7 @@ Lv指的是桌宠的等级通过获得经验升级#Lv refers to the level of the
 摸桌宠的头(脑袋)#Touch your Desktop Pet's head.:|
 摸桌宠的身体(肚子)#Touch Desktop Pet's body.:|
 让桌宠自由移动(走动,走路,去)#Let Desktop Pet move freely(Walk,Walk,Go):|
-ChatDesktop PetProcess API 设置#ChatVPetProcess API settings:|
+ChatVPetProcess API 设置#ChatVPetProcess API settings:|
 基本设置#Basic settings:|
 Web代理#Web proxy:|
 没有可不填. HTTP 代理服务器 或 SOCKS 代理服务器等 WEB代理链接#No, you don't need to fill in this field. HTTP proxy server or SOCKS proxy server, etc. WEB proxy link.:|
@@ -179,7 +180,7 @@ VCP报错: #VCP error. :|
 主人 当前用户 名字 生日#Master Current User Name Birthday:|
 主人(当前用户}: {0}\n生日: {1}#Master (current user): {0}\n Birthday: {1}:|
 删除成功#Successfully deleted:|
-语音识别初始化失败, 请检查密钥和区域是否正确#语音识别初始化失败, 请检查密钥和区域是否正确:|
+语音识别初始化失败, 请检查密钥和区域是否正确#Speech recognition initialization failed. Please check that the key and region are correct.:|
 删除#Delete:|
 向量搜索#Vector Search:|
 搜索#Search:|

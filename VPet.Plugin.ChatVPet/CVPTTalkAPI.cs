@@ -36,7 +36,7 @@ namespace VPet.Plugin.ChatVPet
         private readonly TextBlock imagePreviewLabel;
         private readonly TextBlock displayedOptions = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5) };
         private readonly ScrollViewer optionsHost;
-        private readonly Button retryReply = new() { Content = "重试结果回复", Margin = new Thickness(0, 4, 0, 0), IsEnabled = false, Visibility = Visibility.Collapsed };
+        private readonly Button retryReply = new() { Content = "重试结果回复".Translate(), Margin = new Thickness(0, 4, 0, 0), IsEnabled = false, Visibility = Visibility.Collapsed };
         private byte[]? pendingImage;
         private string selectedPluginId = "";
         private VPetChatProcess? lastRefreshedProcess;
@@ -86,7 +86,7 @@ namespace VPet.Plugin.ChatVPet
                 selectedPluginId = (cbMode.SelectedItem as ModeOption)?.PluginId ?? "";
                 UpdateModeSelectorStyle();
                 TextBoxHelper.SetWatermark(tbTalk, selectedPluginId.Length > 0
-                    ? $"直通 {((ModeOption)cbMode.SelectedItem).Label}..."
+                    ? "直通 {0}...".Translate(((ModeOption)cbMode.SelectedItem).Label)
                     : "和桌宠说".Translate());
             };
             actionBar.Children.Add(cbMode);
@@ -104,7 +104,7 @@ namespace VPet.Plugin.ChatVPet
                 new Thickness(0));
             imageButton.Click += (_, _) =>
             {
-                var picker = new Microsoft.Win32.OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
+                var picker = new Microsoft.Win32.OpenFileDialog { Filter = "图片".Translate() + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
                 if (picker.ShowDialog() != true) return;
                 SetPendingImage(File.ReadAllBytes(picker.FileName), "已附加图片，发送时一并上传".Translate());
             };
@@ -489,13 +489,13 @@ namespace VPet.Plugin.ChatVPet
                     {
                         var cancellation = CancellationDetails.FromResult(result);
                         if (cancellation.Reason == CancellationReason.Error)
-                            Plugin.MW.Main.LabelDisplayShow("语音输入失败：" + cancellation.ErrorCode);
+                            Plugin.MW.Main.LabelDisplayShow("语音输入失败：{0}".Translate(cancellation.ErrorCode));
                         break;
                     }
                     if (!string.IsNullOrEmpty(result.Text)) tbTalk.AppendText(result.Text);
                 }
             }
-            catch (Exception ex) { Plugin.MW.Main.LabelDisplayShow("语音输入失败：" + ex.Message); }
+            catch (Exception ex) { Plugin.MW.Main.LabelDisplayShow("语音输入失败：{0}".Translate(ex.Message)); }
             finally { voiceWorking = false; }
         }
         protected CVPPlugin Plugin;
@@ -589,8 +589,12 @@ namespace VPet.Plugin.ChatVPet
             }
             var marker = Dispatcher.Invoke(() =>
             {
-                string cache = Plugin.HasChatCacheUsage ? $", 缓存 {Plugin.ChatCachedTokens}/{Plugin.ChatPromptTokens} 输入Token" : ", 缓存未报告";
-                var text = new TextBlock { Text = Plugin.ShowToken ? $"聊天 {Plugin.ChatTokens}, 操作 {Plugin.ToolTokens}, 日记 {Plugin.SummaryTokens} Token" + cache : "", FontSize = 20 };
+                string tokenText = !Plugin.ShowToken
+                    ? ""
+                    : Plugin.HasChatCacheUsage
+                        ? "聊天 {0}, 操作 {1}, 日记 {2} Token, 缓存 {3}/{4} 输入Token".Translate(Plugin.ChatTokens, Plugin.ToolTokens, Plugin.SummaryTokens, Plugin.ChatCachedTokens, Plugin.ChatPromptTokens)
+                        : "聊天 {0}, 操作 {1}, 日记 {2} Token, 缓存未报告".Translate(Plugin.ChatTokens, Plugin.ToolTokens, Plugin.SummaryTokens);
+                var text = new TextBlock { Text = tokenText, FontSize = 20 };
                 var panel = new StackPanel();
                 fileLinks = new WrittenFileLinks { Tag = response.TurnId };
                 foreach (string path in response.WrittenFiles) fileLinks.AddFile(path);

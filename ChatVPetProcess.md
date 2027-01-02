@@ -37,12 +37,12 @@ Process 已按正式训练样本对齐续答与历史。每次续答都能看到
 
 | 接口 | 用途 |
 |---|---|
-| ChatVPet | 普通聊天接口, 输入角色设定、历史和本轮消息, 返回带抬头的对白; 可直接接入已发布的 [ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1)（本地推荐 [GGUF Q5_K_M](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1-GGUF)） |
+| ChatVPet | 普通聊天接口, 输入角色设定、历史和本轮消息, 返回带抬头的对白; 推荐接入最新 [ChatVPet-qw4-96e-v2](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2)（本地推荐 [GGUF Q6_K / Q5_K_M](https://huggingface.co/LorisYounger/ChatVPet-qw4-96e-v2-GGUF)，可选挂载 `mmproj` 视觉投影；轻量备选 [ChatVPet-qw35-9B-v1](https://huggingface.co/LorisYounger/ChatVPet-qw35-9B-v1)） |
 | ToolCallAI | 支持工具调用和视觉的接口, 根据玩家原话、桌宠初答和现场信息选择工具, 同时负责看图与日记摘要 |
 | Embedding | 批量生成文字向量, 例如 `Qwen/Qwen3-Embedding-0.6B` |
 | Reranker | 给查询与候选内容打相关性分数, 例如 `Qwen/Qwen3-Reranker-0.6B` |
 
-按使用的服务填写地址、模型名和密钥. ChatVPet 只收文字, 不需要自己调用工具, 接入正式 v1 模型时使用专用提示词模板 [system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)（插件内勾选“使用 ChatVPet 专用提示词”）; 图片先交给视觉接口识别, 再把文字结果放进聊天消息. 普通聊天只请求 ChatVPet, 单独补查历史也不用请求 ToolCallAI.
+按使用的服务填写地址、模型名和密钥. ChatVPet 专注对话与可选原生看图, 不需要自己调用工具, 接入 ChatVPet 模型（v2 / v1）时使用专用提示词模板 [system-chatvpet-template.txt](training/chatvpet/system-chatvpet-template.txt)（插件内勾选“使用 ChatVPet 专用提示词”）; 图片可由带视觉投影的 ChatVPet 或独立视觉接口识别, 再把文字结果放进聊天消息（纯文本 ChatVPet 会自动回退到操作模型看图）. 普通聊天只请求 ChatVPet, 单独补查历史也不用请求 ToolCallAI.
 
 向量接口按输入顺序返回对应的向量, 数量要一致. 重排接口返回查询与候选的相关性评分, 需要按服务的字段和分数方向接入.
 

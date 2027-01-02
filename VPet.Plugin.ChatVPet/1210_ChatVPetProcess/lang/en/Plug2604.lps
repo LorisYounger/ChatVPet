@@ -1,0 +1,135 @@
+桌宠日记#VPet Diary:|
+跳舞 舞#dance dancing:|
+让桌宠跳舞#Make VPet dance:|
+停止 活动 结束 别去 工作 干活 玩耍 玩 学习 学#stop activity end cancel work play study:|
+让桌宠停止当前进行的活动,例如工作/玩耍/学习#Make VPet stop the current activity, such as work/play/study:|
+发呆 呆#daze idle:|
+让桌宠发呆#Make VPet zone out:|
+睡觉 睡眠 就寝#sleep bedtime nap:|
+让桌宠睡觉#Make VPet go to sleep:|
+起床 别睡了 睡#wake up get up:|
+让桌宠起床#Make VPet wake up:|
+摸头 摸脑袋 摸#pat head headpat pet:|
+摸桌宠的头#Pat VPet's head:|
+摸身体 摸肚子#pat body pat belly:|
+摸桌宠的身体#Pat VPet's body:|
+移动 走动 走路#move walk roam:|
+让桌宠自由移动#Make VPet move freely:|
+调整状态 高兴 心情 好感度 奖励 经验值 金钱#adjust status happy mood favorability reward EXP money:|
+增加经验值(负数为扣除)[±1000]#Add EXP (negative to deduct) [±1000]:|
+增加金钱(负数为扣除)[±1000]#Add Money (negative to deduct) [±1000]:|
+增加心情值(负数为扣除)[±20]#Add Mood (negative to deduct) [±20]:|
+增加好感度(负数为扣除)[±5.0]#Add Favorability (negative to deduct) [±5.0]:|
+喝#drink:|
+吃#eat:|
+学#study:|
+玩#play:|
+工作#work:|
+干活#work:|
+请先前往设置中设置 Embedding API#Please configure the Embedding API in Settings first:|
+请先前往设置中设置 AI API#Please configure the AI API in Settings first:|
+衰减#Decay:|
+权重#Weight:|
+命中#Hits:|
+共 {0} 条日记#{0} diary entries:|
+向量缓存已清除#Vector cache cleared:|
+重试结果回复#Retry Reply:|
+选择默认聊天或直通指定插件#Choose default chat or route directly to a specific plugin:|
+直通 {0}...#Direct to {0}...:|
+框选画面#Capture Region:|
+框选屏幕区域附带发送#Capture a screen region to attach and send:|
+图片#Image:|
+选择图片附带发送（也支持 Ctrl+V 粘贴）#Select an image to attach and send (Ctrl+V paste is also supported):|
+已附加图片，发送时一并上传#Image attached; it will be uploaded when you send:|
+聊天#Chat:|
+整理这张图片#Organize this image:|
+看看这张图片#Take a look at this image:|
+已附加剪贴板图片，发送时一并上传#Clipboard image attached; it will be uploaded when you send:|
+已附加选区截图，发送时一并上传#Selected screenshot attached; it will be uploaded when you send:|
+语音输入失败：{0}#Voice input failed: {0}:|
+聊天 {0}, 操作 {1}, 日记 {2} Token, 缓存 {3}/{4} 输入Token#Chat {0}, Tool {1}, Diary {2} tokens, Cache {3}/{4} input tokens:|
+聊天 {0}, 操作 {1}, 日记 {2} Token, 缓存未报告#Chat {0}, Tool {1}, Diary {2} tokens, Cache not reported:|
+请先配置聊天 API。#Please configure the Chat API first.:|
+未配置聊天或视觉操作 API，无法读取图片。#No Chat or Vision Tool API is configured; unable to read the image.:|
+未配置视觉操作 API，无法读取图片。#No Vision Tool API is configured; unable to read the image.:|
+图片识别服务不可用，未能读取图中内容。#The image recognition service is unavailable; failed to read the image content.:|
+请填写并启用向量和重排端点。#Please fill in and enable both the embedding and rerank endpoints.:|
+重排返回的原候选索引或排序不符合试题预期，请检查评分接口。#The reranker returned unexpected candidate indices or ordering. Please check the scoring endpoint.:|
+向量: {0} 条，{1} 维。重排: 结束活动 > 其他候选，分数 {2}。#Embedding: {0} items, {1} dims. Rerank: "End Activity" > other candidates, scores {2}.:|
+联网搜索未启用或未识别到可用端点（请检查模式与 URL 后先保存设置）。#Web search is disabled or no valid endpoint was detected (check the mode and URL, then save settings first).:|
+模式 {0} 请求成功，但未返回结果。#Mode {0} succeeded, but returned no results.:|
+模式 {0} 可用：\n{1}#Mode {0} is available:\n{1}:|
+取消 (Esc)#Cancel (Esc):|
+确认 (Enter)#Confirm (Enter):|
+拖动框选画面，点右下角 ✓ 或双击/Enter 确认，✕/Esc 取消#Drag to select a region. Click ✓ at the bottom right or double-click/press Enter to confirm; click ✕ or press Esc to cancel.:|
+前情提要（每轮自动带入）#Recap (included automatically each turn):|
+尚未生成前情提要。达到整理阈值后自动生成。#No recap generated yet. It will be created automatically once the compression threshold is reached.:|
+如果不知道如何填写这些参数,请点击此处查看教程#If you're unsure how to fill in these parameters, click here for the tutorial:|
+Embedding模型将文本转换为低维稠密向量，使ChatVPet能够通过向量空间中的距离或相似度度量来定位工具和消息。#Embedding models convert text into low-dimensional dense vectors, enabling ChatVPet to locate tools and messages by distance or similarity in vector space.:|
+API 链接 一般为 api.openai.com/v1#API URL, usually api.openai.com/v1:|
+使用 ChatVPet 专用提示词#Use ChatVPet Dedicated Prompt:|
+ChatVPet 模型启用此项；DeepSeek 等通用聊天模型使用完整兼容提示词。#Enable this for ChatVPet models; general chat models like DeepSeek use the full compatibility prompt.:|
+实际发送的聊天系统消息，姓名与称呼来自存档#Actual chat system message sent; names and forms of address come from the save file:|
+留空使用关键词检索#Leave blank to use keyword search:|
+Embedding API 链接, 留空使用关键词检索#Embedding API URL; leave blank to use keyword search:|
+端点无密钥时留空#Leave blank if the endpoint requires no key:|
+Embedding API Key, 端点无密钥时留空#Embedding API Key; leave blank if the endpoint requires no key:|
+Embedding 模型, 默认 Qwen/Qwen3-Embedding-0.6B#Embedding model, default: Qwen/Qwen3-Embedding-0.6B:|
+操作与重排#Tools & Rerank:|
+操作 / 视觉 / 摘要 API (OpenAI 兼容基础地址)#Tool / Vision / Summary API (OpenAI-compatible base URL):|
+操作密钥#Tool API Key:|
+操作模型 (关闭视觉走 ChatVPet 时用于看图)#Tool Model (used for image reading when ChatVPet vision priority is off):|
+用于操作判断、看图与日记/前情提要整理（摘要上限 8192 Token）。#Used for tool decisions, image reading, and diary/recap summarization (summary limit: 8192 tokens).:|
+启用知识、记忆和工具重排#Enable reranking for knowledge, memory, and tools:|
+重排完整 URL (专用 /rerank 评分接口)#Rerank Full URL (dedicated /rerank scoring endpoint):|
+重排密钥#Rerank API Key:|
+重排模型#Rerank Model:|
+检索超时 (秒)#Retrieval Timeout (sec):|
+向量模型版本 (服务更新后修改)#Embedding Model Version (update when service changes):|
+重排模型版本 (服务更新后修改)#Rerank Model Version (update when service changes):|
+查询编码指令#Query Encoding Instruction:|
+向量与重排仅请求你填写的端点，发送本轮查询及待检索的知识、记忆或工具描述。#Embedding and rerank only call the endpoints you specify, sending the current query along with candidate knowledge, memory, or tool descriptions.:|
+测试已保存的向量与重排配置#Test Saved Embedding & Rerank Config:|
+允许按聊天请求截图并发送给视觉 API#Allow taking screenshots on chat request and sending to Vision API:|
+视觉识别优先走 ChatVPet（聊天 API）#Prefer ChatVPet (Chat API) for vision recognition:|
+默认开启：看图与截屏观察优先调用聊天 API（需加载 mmproj 或支持视觉）；若失败且已配置操作 API，将自动回退到操作 API。#Enabled by default: image and screenshot reading tries the Chat API first (requires mmproj or vision support) and automatically falls back to the Tool API if configured.:|
+仅桌宠区域#VPet Area Only:|
+联网搜索模式 (由操作模型在 [delegate] 时调用)#Web Search Mode (called by the Tool Model during [delegate]):|
+自动 (按操作 API 识别 DeepSeek / OpenAI)#Auto (detect DeepSeek / OpenAI from Tool API):|
+联网搜索 URL (DeepSeek/OpenAI 留空复用操作 API；SearXNG 填实例地址)#Web Search URL (leave blank to reuse Tool API for DeepSeek/OpenAI; enter instance URL for SearXNG):|
+联网搜索密钥 (留空复用操作密钥，SearXNG 可留空)#Web Search API Key (leave blank to reuse Tool API Key; optional for SearXNG):|
+联网搜索模型 (仅 OpenAI Responses 需要，留空复用操作模型)#Web Search Model (OpenAI Responses only; leave blank to reuse Tool Model):|
+测试已保存的联网搜索配置#Test Saved Web Search Config:|
+关闭压缩时保留轮数#Turns Kept Without Compression:|
+输出最大花费#Max Output Tokens:|
+允许最大输出花费Token数量#Maximum output tokens allowed per response:|
+实际用量包含输入、回复、工具调用与日记整理；字符预算按字数计算，不等同于 Token。#Actual usage includes input, replies, tool calls, and diary summarization; character budgets count characters, not tokens.:|
+关闭自动压缩时，发送最近多少轮对话#Number of recent conversation turns to send when auto-compression is off:|
+启用压缩时固定带入前情提要，连续追加后续对话，仅在整理成功后缩短历史。#When compression is enabled, the recap is always included with subsequent turns appended, and history is shortened only after summarization succeeds.:|
+日记触发条数#Diary Trigger Turns:|
+当聊天记录超过此数量时触发历史压缩生成日记，设为0禁用#Trigger history compression into a diary when chat turns exceed this count (0 to disable):|
+超过轮数或字符阈值时，生成本段日记并更新累计前情提要。两次整理之间提要保持不变，便于复用缓存。设触发轮数为0关闭自动压缩。#When turn count or character threshold is exceeded, a diary entry is generated and the cumulative recap is updated. The recap stays unchanged between compressions to maximize cache reuse. Set trigger turns to 0 to disable auto-compression.:|
+压缩保留最近数#Recent Turns Kept:|
+按轮数整理时保留的完整对话；超过字符预算时可进一步缩短，至少保留最新一轮#Full turns kept when compressing by turn count; may be shortened further if character budget is exceeded, keeping at least the latest turn:|
+须小于触发轮数；字符超限时优先控制长度#Must be less than the trigger turns; length takes priority when character budget is exceeded:|
+日记衰减率#Diary Decay Rate:|
+每次对话后对未被命中的日记条目施加的权重衰减率（0.03=衰减3%）#Weight decay rate applied after each turn to unreferenced diary entries (0.03 = 3% decay):|
+相关记忆: 普通聊天最多5条，补查按下方条数上限检索（历史与日记合计），前情提要不占名额。#Relevant memories: up to 5 in normal chat; recall retrieves up to the limit below (history and diary combined), excluding the recap.:|
+历史整理阈值（字符）#History Compression Threshold (chars):|
+提要/日记各自上限（字符）#Recap / Diary Limit Each (chars):|
+单次请求上限（字符）#Single Request Limit (chars):|
+补查最多条数#Max Recall Entries:|
+触发 [recall] 时最多检索的历史与日记条数（8-100）#Maximum combined history and diary entries retrieved when [recall] is triggered (8-100):|
+请按模型上下文容量调整；整理失败或超限时保留原记录。#Adjust according to your model's context window; original records are kept if summarization fails or exceeds limits.:|
+每行一条，对话时按相关性自动检索带入。#One entry per line; automatically retrieved by relevance during chat.:|
+清除向量缓存#Clear Vector Cache:|
+清除所有条目的向量缓存，更换 Embedding API 后使用#Clear cached vectors for all entries; use after changing the Embedding API:|
+重试这一轮结果回复#Retry Reply for This Turn:|
+导入 ChatGPTPlus 云端会话到当前存档#Import ChatGPTPlus Cloud Session to Current Save:|
+ChatVPet 云端会话#ChatVPet Cloud Session:|
+将覆盖当前桌宠 {0} 的会话和模型选择。\n继续导入？#This will overwrite the session and model selection for the current VPet {0}.\nContinue importing?:|
+导入云端会话#Import Cloud Session:|
+会话和模型名称已导入。当前尚未配置独立插件的聊天或 ToolCall API 地址与密钥，请在此设置页补充后再继续聊天。#Session and model names imported. The standalone plugin's Chat or ToolCall API URL and key are not yet configured—please complete them on this settings page before continuing to chat.:|
+请在当前对话结束后保存 API 设置。#Please save API settings after the current conversation finishes.:|
+请检查数量、温度、超时、补查条数和衰减率。最大工具数与压缩保留轮数须至少为 1，且压缩保留轮数须小于触发轮数；字符限制须满足：0 < 提要上限 < 整理阈值，且请求上限大于两者之和；补查最多条数为 8-100；衰减率为 0 到 1。#Please check the counts, temperature, timeout, recall limit, and decay rate. Max tools and recent turns kept must be at least 1, and recent turns kept must be less than trigger turns; character limits must satisfy 0 < recap limit < compression threshold and request limit > their sum; max recall entries must be 8-100; decay rate must be between 0 and 1.:|
+设置未能全部应用: {0}#Failed to apply all settings: {0}:|

@@ -22,7 +22,7 @@
             <TextBlock x:Name="tbCount" VerticalAlignment="Center" Margin="0,0,10,0" />
         </StackPanel>
 
-        <Expander Grid.Row="1" Header="前情提要（每轮自动带入）" Margin="0,0,0,5">
+        <Expander Grid.Row="1" Header="{ll:Str '前情提要（每轮自动带入）'}" Margin="0,0,0,5">
             <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
                 <TextBlock x:Name="tbSummary" TextWrapping="Wrap" Margin="5" />
             </ScrollViewer>

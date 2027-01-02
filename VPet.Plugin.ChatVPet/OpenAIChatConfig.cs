@@ -31,6 +31,7 @@ namespace VPet.Plugin.ChatVPet
         public string WebProxy { get; set; } = "";
         public string Model { get; set; } = "";
         public bool UseChatVPetPrompt { get; set; }
+        public bool UseResponsesApi { get; set; }
         public double Temperature { get; set; } = 0.7;
         public double? TopP { get; set; }
         public double? FrequencyPenalty { get; set; }

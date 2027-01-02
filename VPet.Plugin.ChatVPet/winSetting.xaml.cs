@@ -33,10 +33,10 @@ namespace VPet.Plugin.ChatVPet
         }
         private async void ImportCloud(object sender, RoutedEventArgs e)
         {
-            var picker = new Microsoft.Win32.OpenFileDialog { Filter = "ChatVPet 云端会话|*.json" };
+            var picker = new Microsoft.Win32.OpenFileDialog { Filter = "ChatVPet 云端会话".Translate() + "|*.json" };
             if (picker.ShowDialog() != true) return;
-            if (MessageBox.Show(this, $"将覆盖当前桌宠 {plugin.MW.Core.Save!.Name} 的会话和模型选择。\n继续导入？",
-                "导入云端会话", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "将覆盖当前桌宠 {0} 的会话和模型选择。\n继续导入？".Translate(plugin.MW.Core.Save!.Name),
+                "导入云端会话".Translate(), MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             string path = picker.FileName;
             try
             {
@@ -44,8 +44,8 @@ namespace VPet.Plugin.ChatVPet
                 var cfg = plugin.OpenAIConfig;
                 if (cfg == null || string.IsNullOrWhiteSpace(cfg.ApiUrl) || string.IsNullOrWhiteSpace(cfg.ToolApiUrl))
                 {
-                    MessageBox.Show(this, "会话和模型名称已导入。当前尚未配置独立插件的聊天或 ToolCall API 地址与密钥，请在此设置页补充后再继续聊天。",
-                        "导入云端会话", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(this, "会话和模型名称已导入。当前尚未配置独立插件的聊天或 ToolCall API 地址与密钥，请在此设置页补充后再继续聊天。".Translate(),
+                        "导入云端会话".Translate(), MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
                 Close();
@@ -152,7 +152,7 @@ namespace VPet.Plugin.ChatVPet
                 .TrimEnd('/');
             if (plugin.TalkAPI?.IsEnabled == false)
             {
-                MessageBox.Show("请在当前对话结束后保存 API 设置。");
+                MessageBox.Show("请在当前对话结束后保存 API 设置。".Translate());
                 return;
             }
             if (!int.TryParse(tbMaxToken.Text, out int maxTokens) || maxTokens <= 0
@@ -171,7 +171,7 @@ namespace VPet.Plugin.ChatVPet
                 || !int.TryParse(tbRecallMemoryLimit.Text, out int recallMemoryLimit) || recallMemoryLimit < (int)Math.Ceiling(process.MemoryLimit * 1.5) || recallMemoryLimit > 100
                 || !float.TryParse(tbDiaryDecayRate.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float decay) || !float.IsFinite(decay) || decay < 0 || decay > 1)
             {
-                MessageBox.Show("请检查数量、温度、超时、补查条数和衰减率。最大工具数与压缩保留轮数须至少为 1，且压缩保留轮数须小于触发轮数；字符限制须满足：0 < 提要上限 < 整理阈值，且请求上限大于两者之和；补查最多条数为 8-100；衰减率为 0 到 1。");
+                MessageBox.Show("请检查数量、温度、超时、补查条数和衰减率。最大工具数与压缩保留轮数须至少为 1，且压缩保留轮数须小于触发轮数；字符限制须满足：0 < 提要上限 < 整理阈值，且请求上限大于两者之和；补查最多条数为 8-100；衰减率为 0 到 1。".Translate());
                 return;
             }
             plugin.OpenAIConfig = new OpenAIChatConfig
@@ -181,6 +181,7 @@ namespace VPet.Plugin.ChatVPet
                 WebProxy = tbWebProxy.Text,
                 Model = cbModel.Text,
                 UseChatVPetPrompt = cbChatVPetPrompt.IsChecked == true,
+                UseResponsesApi = plugin.OpenAIConfig?.UseResponsesApi ?? false,
                 MaxTokens = maxTokens,
                 Temperature = temperature,
                 TopP = plugin.OpenAIConfig?.TopP,
@@ -237,7 +238,7 @@ namespace VPet.Plugin.ChatVPet
                 });
                 Close();
             }
-            catch (Exception ex) { MessageBox.Show("设置未能全部应用: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("设置未能全部应用: {0}".Translate(ex.Message)); }
             finally { IsEnabled = true; if (plugin.TalkAPI != null) plugin.TalkAPI.IsEnabled = true; }
         }
 

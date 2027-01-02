@@ -600,7 +600,7 @@ public partial class TodoManagerWindow : WindowX
 
     private void BtnPickImage_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
+        var picker = new OpenFileDialog { Filter = "图片".Translate() + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
         if (picker.ShowDialog() != true) return;
         SetPendingEditorImage(File.ReadAllBytes(picker.FileName));
     }
